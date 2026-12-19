@@ -49,7 +49,6 @@
       resize: vertical;
       line-height: 1.55;
     }
-    input[type="range"] { width: 100%; margin: 8px 0; }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .btn {
       width: 100%;
@@ -73,7 +72,7 @@
       width: 100%;
       max-height: 52vh;
       aspect-ratio: 4 / 3;
-      margin: 0 auto;
+      margin: 0 auto 10px;
       background: #000;
       border-radius: 10px;
       overflow: hidden;
@@ -86,14 +85,13 @@
       width: 100%;
       height: 100%;
       object-fit: contain;
-      transform-origin: center center;
     }
 
     .quality-group {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 6px;
-      margin: 8px 0 6px;
+      margin: 6px 0 8px;
     }
     .q-btn {
       background: #0b0d12;
@@ -126,7 +124,7 @@
     }
     .check-row input { width: 17px; height: 17px; margin: 0; }
 
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; margin-top: 6px; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
     .stat-item {
       background: #0b0d12;
       border: 1px solid var(--border);
@@ -163,7 +161,6 @@
     }
     .ans-row.speaking { background: #1d4ed8; border-radius: 6px; color: #fff; }
 
-    /* کادر متن کامل سوالات و گزینه‌ها */
     .full-q-list {
       max-height: 380px;
       overflow-y: auto;
@@ -213,7 +210,7 @@
       font-size: 11px;
       color: var(--muted);
     }
-    .hint { font-size: 12px; color: var(--muted); }
+    .hint { font-size: 11px; color: var(--muted); }
     .inline-link-btn {
       background: none;
       border: none;
@@ -223,7 +220,6 @@
       padding: 0;
     }
 
-    /* لایه شفاف قفل کامل لمس (بدون تاریک کردن صفحه) */
     #touchLockOverlay {
       position: fixed;
       inset: 0;
@@ -269,63 +265,30 @@
 </head>
 <body>
 
-  <!-- دوربین، زوم و کیفیت -->
+  <!-- ۱. تصویر دوربین + دقیقاً زیرش دکمه‌های شروع، قفل مجدد و توقف کامل -->
   <div class="card">
     <div class="preview-box" id="previewBox">
       <video id="video" autoplay playsinline muted></video>
     </div>
 
-    <div style="margin-top:10px;">
-      <label>میزان زوم: <b id="zoomVal">1.0x</b> <span id="zoomModeLabel" class="hint"></span></label>
-      <input type="range" id="zoomSlider" min="1" max="3" step="0.1" value="1" />
-    </div>
-
-    <div style="margin-top:6px;">
-      <label>کیفیت و ابعاد عکس ارسالی (بهینه برای جمنای):</label>
-      <div class="quality-group" id="qualityGroup">
-        <button type="button" class="q-btn" data-q="fast">
-          <b>سریع</b>
-          <span>تا 1024px</span>
-        </button>
-        <button type="button" class="q-btn active" data-q="standard">
-          <b>استاندارد</b>
-          <span>تا 1536px</span>
-        </button>
-        <button type="button" class="q-btn" data-q="ultra">
-          <b>بسیار بالا</b>
-          <span>تا 2048px</span>
-        </button>
-      </div>
-    </div>
-
-    <label class="check-row">
-      <input type="checkbox" id="chkSaveGallery" checked />
-      ذخیره خودکار عکس‌های گرفته شده در گالری گوشی (پوشه Downloads)
-    </label>
-
-    <button class="btn btn-dark" id="btnTestShot" disabled>تست فوری (ارسال ۱ عکس و تست صدا)</button>
-
-    <div class="last-shot-wrap" id="lastShotWrap">
-      <label>آخرین عکس ارسالی به جمنای (<span id="lastShotInfo"></span>):</label>
-      <img id="lastShotImg" alt="آخرین عکس ارسالی" />
+    <button class="btn btn-success" id="btnStart" disabled>شروع</button>
+    <div class="row">
+      <button class="btn btn-warn" id="btnLockAgain" disabled>قفل مجدد صفحه</button>
+      <button class="btn btn-danger" id="btnStop" disabled>توقف کامل</button>
     </div>
   </div>
 
-  <!-- کادر پرامپت دلخواه و فعال‌سازی سرچ مدل -->
+  <!-- ۲. دقیقاً زیر باکس شروع: آمار عکس‌های گرفته شده و وضعیت -->
   <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-      <label for="customPrompt" style="margin:0;">پرامپت ارسالی به جمنای (همراه هر عکس ارسال می‌شود):</label>
-      <button type="button" class="inline-link-btn" id="btnResetPrompt">بازنشانی پیش‌فرض</button>
+    <div class="stats">
+      <div class="stat-item">عکس گرفته شده<b id="stTaken">0</b></div>
+      <div class="stat-item">در صف ارسال<b id="stQueue">0</b></div>
+      <div class="stat-item">پاسخ آماده<b id="stAnswers">0</b></div>
     </div>
-    <textarea id="customPrompt"></textarea>
-
-    <label class="check-row">
-      <input type="checkbox" id="chkEnableSearch" checked />
-      فعال بودن جستجوی گوگل مدل (Google Search)
-    </label>
+    <div class="status-bar" id="statusText">در حال فعال‌سازی خودکار دوربین عقب...</div>
   </div>
 
-  <!-- زمان‌بندی و شروع -->
+  <!-- ۳. تنظیمات زمان‌بندی -->
   <div class="card">
     <div class="row">
       <div>
@@ -347,25 +310,52 @@
         <input type="number" id="pauseSec" min="0.2" max="10" step="0.2" value="1.0" />
       </div>
     </div>
-
-    <button class="btn btn-success" id="btnStart" disabled>شروع</button>
-    <div class="row">
-      <button class="btn btn-warn" id="btnLockAgain" disabled>قفل مجدد صفحه</button>
-      <button class="btn btn-danger" id="btnStop" disabled>توقف کامل</button>
-    </div>
   </div>
 
-  <!-- آمار و وضعیت -->
+  <!-- ۴. کیفیت هوشمند، ذخیره گالری و تست فوری -->
   <div class="card">
-    <div class="stats">
-      <div class="stat-item">عکس گرفته شده<b id="stTaken">0</b></div>
-      <div class="stat-item">در صف ارسال<b id="stQueue">0</b></div>
-      <div class="stat-item">پاسخ آماده<b id="stAnswers">0</b></div>
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <label style="margin:0;">کیفیت عکس ارسالی (کاهش خودکار در صورت کندی):</label>
+      <span class="hint" id="adaptiveBadge">حالت هوشمند فعال</span>
     </div>
-    <div class="status-bar" id="statusText">در حال فعال‌سازی خودکار دوربین عقب...</div>
+    <div class="quality-group" id="qualityGroup">
+      <button type="button" class="q-btn" data-q="fast">
+        <b>سریع</b>
+        <span>تا 1024px</span>
+      </button>
+      <button type="button" class="q-btn" data-q="standard">
+        <b>استاندارد</b>
+        <span>تا 1536px</span>
+      </button>
+      <button type="button" class="q-btn active" data-q="ultra">
+        <b>بسیار بالا</b>
+        <span>تا 2048px</span>
+      </button>
+    </div>
+
+    <label class="check-row">
+      <input type="checkbox" id="chkSaveGallery" checked />
+      ذخیره خودکار عکس‌های گرفته شده در گالری گوشی (پوشه Downloads)
+    </label>
+
+    <button class="btn btn-dark" id="btnTestShot" disabled>تست فوری (ارسال ۱ عکس و تست صدا)</button>
+
+    <div class="last-shot-wrap" id="lastShotWrap">
+      <label>آخرین عکس ارسالی به جمنای (<span id="lastShotInfo"></span>):</label>
+      <img id="lastShotImg" alt="آخرین عکس ارسالی" />
+    </div>
   </div>
 
-  <!-- کادر پاسخ‌های کوتاه (حلقه صوتی) -->
+  <!-- ۵. کادر پرامپت دلخواه (بدون دکمه جستجو) -->
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+      <label for="customPrompt" style="margin:0;">پرامپت ارسالی به جمنای (همراه هر عکس ارسال می‌شود):</label>
+      <button type="button" class="inline-link-btn" id="btnResetPrompt">بازنشانی پیش‌فرض</button>
+    </div>
+    <textarea id="customPrompt"></textarea>
+  </div>
+
+  <!-- ۶. پاسخ‌های کوتاه (حلقه پخش صوتی) -->
   <div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
       <label style="margin:0;">پاسخ‌های مرتب‌شده (حلقه پخش صوتی):</label>
@@ -374,19 +364,19 @@
     <div class="answers-list" id="answersList">هنوز پاسخی دریافت نشده است.</div>
   </div>
 
-  <!-- کادر جدید: متن کامل سوالات، گزینه‌ها و پاسخ -->
+  <!-- ۷. متن کامل سوالات، گزینه‌ها و پاسخ صحیح -->
   <div class="card">
     <label style="margin-bottom:6px;">متن کامل سوالات خوانده‌شده، گزینه‌ها و پاسخ صحیح:</label>
     <div class="full-q-list" id="fullQuestionsList">هنوز سوالی خوانده نشده است.</div>
   </div>
 
-  <!-- گزارش سیستم -->
+  <!-- ۸. گزارش فنی سیستم -->
   <div class="card">
     <label>گزارش فنی سیستم:</label>
     <div class="log-box" id="logBox"></div>
   </div>
 
-  <!-- لایه شفاف قفل کامل صفحه (بدون تاریک کردن) -->
+  <!-- لایه شفاف قفل کامل صفحه -->
   <div id="touchLockOverlay">
     <div id="unlockPill">
       <div id="unlockProgress"></div>
@@ -405,27 +395,28 @@
     "تو یک کارشناس بسیار دقیق در حل سوالات چهارگزینه‌ای فارسی هستی.",
     "این تصویر را با دقت بررسی کن و فقط سوالاتی را پاسخ بده که شماره سوال، متن کامل سوال و هر ۴ گزینه آن‌ها کاملاً واضح و خوانا هستند.",
     "اگر سوالی تار، بریده یا ناقص است آن را نادیده بگیر و حدس نزن.",
-    "در صورت نیاز برای اطمینان از درستی قوانین، اعداد یا مطالب علمی، از جستجوی گوگل استفاده کن.",
     "دقت کن شماره گزینه صحیح (۱ تا ۴) را با اعداد داخل متن گزینه اشتباه نگیری."
   ].join("\n");
 
+  // ترتیب کیفیت از بیشترین به کمترین برای سیستم هوشمند کاهش/افزایش کیفیت
+  const QUALITY_ORDER = ['ultra', 'standard', 'fast'];
   const QUALITY_PRESETS = {
-    fast:     { maxDim: 1024, jpegQuality: 0.78, useSensor: false, label: 'سریع' },
-    standard: { maxDim: 1536, jpegQuality: 0.82, useSensor: true,  label: 'استاندارد' },
-    ultra:    { maxDim: 2048, jpegQuality: 0.86, useSensor: true,  label: 'بسیار بالا' }
+    ultra:    { maxDim: 2048, jpegQuality: 0.86, useSensor: true,  timeoutMs: 40000, label: 'بسیار بالا' },
+    standard: { maxDim: 1536, jpegQuality: 0.82, useSensor: true,  timeoutMs: 50000, label: 'استاندارد' },
+    fast:     { maxDim: 1024, jpegQuality: 0.76, useSensor: false, timeoutMs: 75000, label: 'سریع' }
   };
+
+  const SLOW_THRESHOLD_MS = 22000;
+  const FAST_THRESHOLD_MS = 8000;
 
   const elPreviewBox = document.getElementById('previewBox');
   const elVideo = document.getElementById('video');
   const elCanvas = document.getElementById('captureCanvas');
-  const elZoomSlider = document.getElementById('zoomSlider');
-  const elZoomVal = document.getElementById('zoomVal');
-  const elZoomModeLabel = document.getElementById('zoomModeLabel');
   const elQualityBtns = document.querySelectorAll('.q-btn');
+  const elAdaptiveBadge = document.getElementById('adaptiveBadge');
   const elChkSaveGallery = document.getElementById('chkSaveGallery');
   const elCustomPrompt = document.getElementById('customPrompt');
   const btnResetPrompt = document.getElementById('btnResetPrompt');
-  const elChkEnableSearch = document.getElementById('chkEnableSearch');
   const elStartTime = document.getElementById('startTime');
   const elEndTime = document.getElementById('endTime');
   const elIntervalSec = document.getElementById('intervalSec');
@@ -457,11 +448,12 @@
   let mediaStream = null;
   let videoTrack = null;
   let imageCapture = null;
-  let supportsHardwareZoom = false;
-  let currentZoom = 1.0;
 
-  let selectedQuality = localStorage.getItem('gemini_quality_preset') || 'standard';
-  if (!QUALITY_PRESETS[selectedQuality]) selectedQuality = 'standard';
+  // کیفیت پیش‌فرض همیشه بیشترین (ultra)
+  let preferredQuality = localStorage.getItem('gemini_quality_preset') || 'ultra';
+  if (!QUALITY_PRESETS[preferredQuality]) preferredQuality = 'ultra';
+  let selectedQuality = preferredQuality;
+  let fastStreak = 0;
 
   let isRunning = false;
   let isCapturing = false;
@@ -469,7 +461,6 @@
   let wakeLock = null;
   let schedulerTimer = null;
 
-  // متغیرهای زمان‌بندی دقیق ویبره ۵ ثانیه قبل از عکاسی
   let nextCaptureTime = 0;
   let vibratedForNextShot = false;
 
@@ -477,14 +468,13 @@
   let photoQueue = [];
   let isQueueWorkerRunning = false;
 
-  // ذخیره پاسخ‌ها: کلید = شماره سوال -> { option, questionText, options }
   const answersMap = new Map();
   const ttsCache = new Map();
   let currentSpeakingQuestion = null;
 
   const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
 
-  // بازیابی تنظیمات ذخیره‌شده
+  // بازیابی تنظیمات
   elCustomPrompt.value = localStorage.getItem('gemini_custom_prompt') || DEFAULT_PROMPT_TEXT;
   elCustomPrompt.addEventListener('input', () => {
     localStorage.setItem('gemini_custom_prompt', elCustomPrompt.value);
@@ -493,12 +483,6 @@
     elCustomPrompt.value = DEFAULT_PROMPT_TEXT;
     localStorage.setItem('gemini_custom_prompt', DEFAULT_PROMPT_TEXT);
     addLog('پرامپت به حالت پیش‌فرض بازگردانی شد.');
-  });
-
-  const savedSearch = localStorage.getItem('gemini_enable_search');
-  if (savedSearch !== null) elChkEnableSearch.checked = (savedSearch === 'true');
-  elChkEnableSearch.addEventListener('change', () => {
-    localStorage.setItem('gemini_enable_search', String(elChkEnableSearch.checked));
   });
 
   const savedGallery = localStorage.getItem('gemini_save_gallery');
@@ -511,731 +495,5 @@
     elQualityBtns.forEach(btn => {
       btn.classList.toggle('active', btn.dataset.q === selectedQuality);
     });
-  }
-  syncQualityUI();
-
-  elQualityBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      selectedQuality = btn.dataset.q;
-      localStorage.setItem('gemini_quality_preset', selectedQuality);
-      syncQualityUI();
-      const p = QUALITY_PRESETS[selectedQuality];
-      addLog(`کیفیت روی «${p.label}» (حداکثر ${p.maxDim}px) تنظیم شد.`);
-    });
-  });
-
-  const nowInit = new Date();
-  const endInit = new Date(nowInit.getTime() + 30 * 60000);
-  elStartTime.value = formatHHMM(nowInit);
-  elEndTime.value = formatHHMM(endInit);
-
-  function formatHHMM(d) {
-    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-  }
-
-  function addLog(msg) {
-    const t = new Date().toLocaleTimeString('fa-IR', { hour12: false });
-    const div = document.createElement('div');
-    div.textContent = `[${t}] ${msg}`;
-    logBox.prepend(div);
-    if (logBox.children.length > 80) logBox.removeChild(logBox.lastChild);
-  }
-
-  function setStatus(msg) {
-    statusText.textContent = msg;
-    addLog(msg);
-  }
-
-  function updateStats() {
-    stTaken.textContent = photosTakenCount;
-    stQueue.textContent = photoQueue.length;
-    stAnswers.textContent = answersMap.size;
-  }
-
-  function escapeHtml(s) {
-    return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  }
-
-  // نمایش هر دو کادر (پاسخ‌های کوتاه + متن کامل سوالات و گزینه‌ها)
-  function renderAnswers() {
-    const sortedKeys = Array.from(answersMap.keys()).sort((a, b) => a - b);
-    updateStats();
-
-    if (sortedKeys.length === 0) {
-      answersList.textContent = 'هنوز پاسخی دریافت نشده است.';
-      fullQuestionsList.textContent = 'هنوز سوالی خوانده نشده است.';
-      return;
-    }
-
-    answersList.innerHTML = sortedKeys.map(q => {
-      const info = answersMap.get(q);
-      const cls = (q === currentSpeakingQuestion) ? 'ans-row speaking' : 'ans-row';
-      return `<div class="${cls}"><span>سوال ${q} گزینه ${info.option} صحیح است</span><span>${q === currentSpeakingQuestion ? '🔊' : ''}</span></div>`;
-    }).join('');
-
-    fullQuestionsList.innerHTML = sortedKeys.map(q => {
-      const info = answersMap.get(q);
-      const opts = Array.isArray(info.options) ? info.options : [];
-      const optsHtml = opts.length > 0
-        ? opts.map((optText, idx) => {
-            const optNum = idx + 1;
-            const isCorrect = (optNum === info.option);
-            return `<div class="full-q-opt ${isCorrect ? 'correct' : ''}">${optNum}) ${escapeHtml(optText)}${isCorrect ? '  ✅' : ''}</div>`;
-          }).join('')
-        : `<div class="full-q-opt correct">گزینه صحیح: ${info.option} ✅</div>`;
-
-      return `<div class="full-q-item">
-        <div class="full-q-title">سوال ${q}: ${escapeHtml(info.questionText || '(متن سوال ثبت نشد)')}</div>
-        ${optsHtml}
-      </div>`;
-    }).join('');
-  }
-
-  // ذخیره خودکار عکس در گالری (پوشه Downloads گوشی)
-  function dataUrlToBlob(dataUrl) {
-    const parts = dataUrl.split(',');
-    const mime = parts[0].match(/:(.*?);/)[1];
-    const bstr = atob(parts[1]);
-    let n = bstr.length;
-    const u8arr = new Uint8Array(n);
-    while (n--) u8arr[n] = bstr.charCodeAt(n);
-    return new Blob([u8arr], { type: mime });
-  }
-
-  function saveImageToGallery(dataUrl, labelTag) {
-    if (!elChkSaveGallery.checked) return;
-    try {
-      const blob = dataUrlToBlob(dataUrl);
-      const blobUrl = URL.createObjectURL(blob);
-      const d = new Date();
-      const stamp = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}${String(d.getSeconds()).padStart(2,'0')}`;
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = `Shot_${stamp}_${labelTag}.jpg`;
-      a.style.display = 'none';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
-      addLog(`عکس در گالری (Downloads) ذخیره شد.`);
-    } catch (e) {
-      addLog('خطا در ذخیره عکس در گالری: ' + e.message);
-    }
-  }
-
-  // ویبره ۱ ثانیه‌ای
-  function triggerOneSecVibration() {
-    try {
-      if ('vibrate' in navigator) {
-        navigator.vibrate(1000);
-      }
-    } catch (e) {}
-  }
-
-  // فعال‌سازی خودکار دوربین عقب
-  async function initCamera() {
-    try {
-      if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
-      setStatus('در حال فعال‌سازی خودکار دوربین عقب...');
-
-      const constraintsList = [
-        {
-          video: {
-            facingMode: { exact: 'environment' },
-            aspectRatio: { ideal: 4 / 3 },
-            width: { ideal: 1920 },
-            height: { ideal: 1440 }
-          },
-          audio: false
-        },
-        {
-          video: {
-            facingMode: 'environment',
-            width: { ideal: 1920 },
-            height: { ideal: 1080 }
-          },
-          audio: false
-        },
-        {
-          video: { facingMode: 'environment' },
-          audio: false
-        }
-      ];
-
-      let lastErr = null;
-      for (const c of constraintsList) {
-        try {
-          mediaStream = await navigator.mediaDevices.getUserMedia(c);
-          break;
-        } catch (e) { lastErr = e; }
-      }
-      if (!mediaStream) throw lastErr || new Error('دسترسی به دوربین میسر نشد.');
-
-      elVideo.srcObject = mediaStream;
-      await elVideo.play();
-
-      if (elVideo.videoWidth && elVideo.videoHeight) {
-        elPreviewBox.style.aspectRatio = `${elVideo.videoWidth} / ${elVideo.videoHeight}`;
-      }
-
-      videoTrack = mediaStream.getVideoTracks()[0];
-      imageCapture = ('ImageCapture' in window) ? new ImageCapture(videoTrack) : null;
-      const caps = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {};
-
-      if (caps.focusMode && caps.focusMode.includes('continuous')) {
-        try { await videoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
-      }
-
-      if (caps.zoom && caps.zoom.max > caps.zoom.min) {
-        supportsHardwareZoom = true;
-        elZoomSlider.min = caps.zoom.min;
-        elZoomSlider.max = Math.min(caps.zoom.max, 5);
-        elZoomSlider.step = caps.zoom.step || 0.1;
-        elZoomSlider.value = caps.zoom.min;
-        currentZoom = parseFloat(elZoomSlider.value);
-        elZoomVal.textContent = currentZoom.toFixed(1) + 'x';
-        elZoomModeLabel.textContent = '(زوم لنز)';
-      } else {
-        supportsHardwareZoom = false;
-        elZoomSlider.min = 1;
-        elZoomSlider.max = 3;
-        elZoomSlider.step = 0.1;
-        elZoomSlider.value = 1;
-        currentZoom = 1;
-        elZoomVal.textContent = '1.0x';
-        elZoomModeLabel.textContent = '(زوم برشی)';
-      }
-
-      btnTestShot.disabled = false;
-      btnStart.disabled = false;
-      const s = videoTrack.getSettings ? videoTrack.getSettings() : {};
-      setStatus(`دوربین آماده است (${s.width || '?'}x${s.height || '?'}).`);
-    } catch (err) {
-      setStatus('خطا در فعال‌سازی دوربین: ' + err.message + ' (برای تلاش مجدد روی کادر دوربین بزن)');
-    }
-  }
-
-  elPreviewBox.addEventListener('click', () => {
-    if (!mediaStream) initCamera();
-  });
-
-  elZoomSlider.addEventListener('input', async () => {
-    currentZoom = parseFloat(elZoomSlider.value);
-    elZoomVal.textContent = currentZoom.toFixed(1) + 'x';
-    if (supportsHardwareZoom && videoTrack) {
-      try { await videoTrack.applyConstraints({ advanced: [{ zoom: currentZoom }] }); } catch (e) {}
-    } else {
-      elVideo.style.transform = `scale(${currentZoom})`;
-    }
-  });
-
-  function takeSensorPhotoWithTimeout(ms = 4500) {
-    return new Promise((resolve, reject) => {
-      let done = false;
-      const timer = setTimeout(() => { if (!done) { done = true; reject(new Error('timeout')); } }, ms);
-      imageCapture.takePhoto()
-        .then(blob => { if (!done) { done = true; clearTimeout(timer); resolve(blob); } })
-        .catch(err => { if (!done) { done = true; clearTimeout(timer); reject(err); } });
-    });
-  }
-
-  async function captureOptimizedBase64() {
-    const preset = QUALITY_PRESETS[selectedQuality] || QUALITY_PRESETS.standard;
-    let source = null;
-    let srcW = 0, srcH = 0;
-    let usedSensor = false;
-
-    const videoMaxDim = Math.max(elVideo.videoWidth || 0, elVideo.videoHeight || 0);
-    const shouldTrySensor = preset.useSensor && imageCapture && typeof imageCapture.takePhoto === 'function' && (selectedQuality === 'ultra' || videoMaxDim < preset.maxDim);
-
-    if (shouldTrySensor) {
-      try {
-        const blob = await takeSensorPhotoWithTimeout(4500);
-        const bitmap = await createImageBitmap(blob);
-        source = bitmap;
-        srcW = bitmap.width;
-        srcH = bitmap.height;
-        usedSensor = true;
-      } catch (e) {
-        addLog('سنسور پاسخ نداد؛ ثبت از فریم ویدیو...');
-      }
-    }
-
-    if (!source) {
-      if (!elVideo || elVideo.readyState < 2) return null;
-      source = elVideo;
-      srcW = elVideo.videoWidth;
-      srcH = elVideo.videoHeight;
-    }
-
-    if (!srcW || !srcH) return null;
-
-    let sx = 0, sy = 0, sw = srcW, sh = srcH;
-    if (!supportsHardwareZoom && currentZoom > 1.0) {
-      sw = srcW / currentZoom;
-      sh = srcH / currentZoom;
-      sx = (srcW - sw) / 2;
-      sy = (srcH - sh) / 2;
-    }
-
-    const curRatio = sw / sh;
-    if (curRatio > 2.0) {
-      const targetW = sh * 2.0;
-      sx += (sw - targetW) / 2;
-      sw = targetW;
-    } else if (curRatio < 0.5) {
-      const targetH = sw * 2.0;
-      sy += (sh - targetH) / 2;
-      sh = targetH;
-    }
-
-    let dw = sw, dh = sh;
-    if (dw > preset.maxDim || dh > preset.maxDim) {
-      const ratio = Math.min(preset.maxDim / dw, preset.maxDim / dh);
-      dw = dw * ratio;
-      dh = dh * ratio;
-    }
-    dw = Math.max(2, Math.round(dw / 2) * 2);
-    dh = Math.max(2, Math.round(dh / 2) * 2);
-
-    elCanvas.width = dw;
-    elCanvas.height = dh;
-    const ctx = elCanvas.getContext('2d');
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(source, sx, sy, sw, sh, 0, 0, dw, dh);
-
-    if (usedSensor && source.close) source.close();
-
-    const dataUrl = elCanvas.toDataURL('image/jpeg', preset.jpegQuality);
-    const sizeKB = Math.round((dataUrl.length * 3 / 4) / 1024);
-    const ratioStr = (dw >= dh) ? (dw / dh).toFixed(2) + ':1' : '1:' + (dh / dw).toFixed(2);
-
-    lastShotImg.src = dataUrl;
-    lastShotInfo.textContent = `${dw}x${dh} | نسبت ${ratioStr} | ${sizeKB} KB | ${preset.label}`;
-    lastShotWrap.style.display = 'block';
-    addLog(`عکس ثبت شد: ${dw}x${dh} (${sizeKB}KB)`);
-
-    return dataUrl;
-  }
-
-  async function postToGas(payload, timeoutMs = 95000) {
-    const controller = new AbortController();
-    let timedOut = false;
-    const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
-    try {
-      const res = await fetch(SCRIPT_URL, {
-        method: 'POST',
-        redirect: 'follow',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload),
-        signal: controller.signal
-      });
-      const text = await res.text();
-      return JSON.parse(text);
-    } catch (err) {
-      if (timedOut) throw new Error('زمان انتظار سرور تمام شد.');
-      throw err;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  function mergeAnswersFromModel(list) {
-    let added = 0;
-    for (const item of list) {
-      const q = parseInt(item.question, 10);
-      const opt = parseInt(item.option, 10);
-      if (!isNaN(q) && q > 0 && !isNaN(opt) && opt >= 1 && opt <= 4) {
-        // قفل کردن اولین پاسخ معتبر برای جلوگیری از عوض شدن جواب در عکس‌های تکراری
-        if (!answersMap.has(q)) {
-          answersMap.set(q, {
-            option: opt,
-            questionText: item.question_text || '',
-            options: Array.isArray(item.options) ? item.options : []
-          });
-          added++;
-        }
-      }
-    }
-    return added;
-  }
-
-  async function enqueuePhoto() {
-    if (isCapturing) return;
-    isCapturing = true;
-    try {
-      const b64 = await captureOptimizedBase64();
-      if (!b64) return;
-      photosTakenCount++;
-      saveImageToGallery(b64, `P${photosTakenCount}`);
-      photoQueue.push({ id: photosTakenCount, base64: b64, retries: 0 });
-      updateStats();
-      processQueue();
-    } finally {
-      isCapturing = false;
-    }
-  }
-
-  async function processQueue() {
-    if (isQueueWorkerRunning) return;
-    isQueueWorkerRunning = true;
-    try {
-      while (photoQueue.length > 0 && isRunning) {
-        const job = photoQueue[0];
-        setStatus(`ارسال عکس #${job.id} به جمنای... (تلاش ${job.retries + 1})`);
-        try {
-          const data = await postToGas({
-            action: 'analyze',
-            imageBase64: job.base64,
-            mimeType: 'image/jpeg',
-            customPrompt: elCustomPrompt.value.trim(),
-            enableSearch: elChkEnableSearch.checked
-          }, 95000);
-
-          if (data.status === 'ok') {
-            photoQueue.shift();
-            const list = Array.isArray(data.answers) ? data.answers : [];
-            const added = mergeAnswersFromModel(list);
-            renderAnswers();
-            const searchTag = data.searchUsed ? 'با سرچ' : 'بدون سرچ';
-            addLog(`پاسخ عکس #${job.id} رسید (${Math.round((data.ms||0)/1000)} ثانیه | ${searchTag}): ${added} سوال جدید.`);
-
-            if (answersMap.size > 0 && !isAudioLoopRunning && isRunning) startAudioLoop();
-            if (photoQueue.length > 0 && isRunning) await sleep(6000);
-
-          } else if (data.status === 'rate_limit') {
-            job.retries++;
-            if (job.retries >= 6) photoQueue.shift();
-            else {
-              setStatus('محدودیت نرخ رایگان؛ صبر ۲۵ ثانیه‌ای...');
-              await sleep(25000);
-            }
-          } else {
-            throw new Error(data.error || 'خطای نامشخص سرور');
-          }
-        } catch (err) {
-          job.retries++;
-          addLog(`خطا در عکس #${job.id}: ${err.message}`);
-          if (job.retries >= 5) photoQueue.shift();
-          else await sleep(8000);
-        }
-        updateStats();
-      }
-    } finally {
-      isQueueWorkerRunning = false;
-      updateStats();
-    }
-  }
-
-  async function unlockAudio() {
-    try {
-      ttsAudio.src = SILENT_WAV;
-      await ttsAudio.play();
-      ttsAudio.pause();
-    } catch (e) {}
-  }
-
-  async function speakPersianText(text) {
-    let audioSrc = ttsCache.get(text);
-    if (!audioSrc) {
-      try {
-        const res = await postToGas({ action: 'tts', text: text }, 20000);
-        if (res.status === 'ok' && res.audioBase64) {
-          audioSrc = 'data:audio/mp3;base64,' + res.audioBase64;
-          ttsCache.set(text, audioSrc);
-        }
-      } catch (e) {}
-    }
-    if (audioSrc) {
-      await playAudioElement(audioSrc);
-      return;
-    }
-    await speakFallbackBrowser(text);
-  }
-
-  function playAudioElement(src) {
-    return new Promise((resolve) => {
-      let settled = false;
-      const done = () => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(safetyTimer);
-        ttsAudio.onended = null;
-        ttsAudio.onerror = null;
-        resolve();
-      };
-      const safetyTimer = setTimeout(done, 12000);
-      ttsAudio.onended = done;
-      ttsAudio.onerror = done;
-      ttsAudio.src = src;
-      const p = ttsAudio.play();
-      if (p && p.catch) p.catch(() => done());
-    });
-  }
-
-  function speakFallbackBrowser(text) {
-    return new Promise((resolve) => {
-      if (!('speechSynthesis' in window)) return resolve();
-      try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = 'fa-IR';
-        utter.rate = 0.95;
-        let settled = false;
-        const done = () => { if (!settled) { settled = true; resolve(); } };
-        setTimeout(done, 8000);
-        utter.onend = done;
-        utter.onerror = done;
-        window.speechSynthesis.speak(utter);
-      } catch (e) { resolve(); }
-    });
-  }
-
-  async function startAudioLoop() {
-    if (isAudioLoopRunning) return;
-    isAudioLoopRunning = true;
-    addLog('حلقه قرائت پاسخ‌ها شروع شد.');
-    try {
-      while (isRunning) {
-        const cycleKeys = Array.from(answersMap.keys()).sort((a, b) => a - b);
-        if (cycleKeys.length === 0) { await sleep(1000); continue; }
-        for (const q of cycleKeys) {
-          if (!isRunning) break;
-          const info = answersMap.get(q);
-          if (!info) continue;
-          currentSpeakingQuestion = q;
-          renderAnswers();
-          await speakPersianText(`سوال ${q} گزینه ${info.option} صحیح است`);
-          if (!isRunning) break;
-          await sleep(Math.max(200, (parseFloat(elPauseSec.value) || 1) * 1000));
-        }
-        currentSpeakingQuestion = null;
-        renderAnswers();
-        if (isRunning) await sleep(1500);
-      }
-    } finally {
-      isAudioLoopRunning = false;
-      currentSpeakingQuestion = null;
-      renderAnswers();
-    }
-  }
-
-  async function acquireWakeLock() {
-    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
-  }
-
-  async function releaseWakeLock() {
-    try { if (wakeLock) { await wakeLock.release(); wakeLock = null; } } catch (e) {}
-  }
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && isRunning) acquireWakeLock();
-  });
-
-  // ===== قفل کامل لمس صفحه (شفاف، بدون تاریک کردن) =====
-  function lockScreenTouch() {
-    touchLockOverlay.style.display = 'block';
-    unlockProgress.style.width = '0%';
-  }
-
-  function unlockScreenTouch() {
-    touchLockOverlay.style.display = 'none';
-    unlockProgress.style.width = '0%';
-  }
-
-  // جلوگیری از هرگونه لمس یا اسکرول اتفاقی روی کل صفحه قفل‌شده
-  touchLockOverlay.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
-
-  // باز کردن قفل فقط با نگه داشتن دکمه قفل به مدت ۳ ثانیه
-  let holdInterval = null;
-  let holdStart = 0;
-  const UNLOCK_HOLD_MS = 3000;
-
-  function startHoldUnlock(e) {
-    e.preventDefault();
-    e.stopPropagation();
-    if (holdInterval) clearInterval(holdInterval);
-    holdStart = Date.now();
-    holdInterval = setInterval(() => {
-      const elapsed = Date.now() - holdStart;
-      const pct = Math.min(100, (elapsed / UNLOCK_HOLD_MS) * 100);
-      unlockProgress.style.width = pct + '%';
-      if (elapsed >= UNLOCK_HOLD_MS) {
-        clearInterval(holdInterval);
-        holdInterval = null;
-        unlockScreenTouch();
-        addLog('قفل صفحه باز شد.');
-      }
-    }, 50);
-  }
-
-  function cancelHoldUnlock() {
-    if (holdInterval) {
-      clearInterval(holdInterval);
-      holdInterval = null;
-    }
-    unlockProgress.style.width = '0%';
-  }
-
-  unlockPill.addEventListener('pointerdown', startHoldUnlock);
-  unlockPill.addEventListener('pointerup', cancelHoldUnlock);
-  unlockPill.addEventListener('pointercancel', cancelHoldUnlock);
-  unlockPill.addEventListener('pointerleave', cancelHoldUnlock);
-
-  function parseTimeToday(hhmm) {
-    const [h, m] = hhmm.split(':').map(Number);
-    const d = new Date();
-    d.setHours(h, m, 0, 0);
-    return d;
-  }
-
-  // تست فوری ۱ عکس
-  btnTestShot.addEventListener('click', async () => {
-    await unlockAudio();
-    btnTestShot.disabled = true;
-    setStatus('در حال ارسال عکس تستی به جمنای...');
-    try {
-      const b64 = await captureOptimizedBase64();
-      if (!b64) { alert('دوربین هنوز تصویر ندارد.'); return; }
-      saveImageToGallery(b64, 'TEST');
-
-      const data = await postToGas({
-        action: 'analyze',
-        imageBase64: b64,
-        mimeType: 'image/jpeg',
-        customPrompt: elCustomPrompt.value.trim(),
-        enableSearch: elChkEnableSearch.checked
-      }, 95000);
-
-      if (data.status === 'ok') {
-        const list = Array.isArray(data.answers) ? data.answers : [];
-        const searchTag = data.searchUsed ? 'با سرچ گوگل' : 'بدون سرچ';
-        addLog(`تست موفق (${Math.round((data.ms||0)/1000)} ثانیه | ${searchTag}) - تعداد سوال: ${list.length}`);
-        if (list.length > 0) {
-          // در تست فوری جواب‌های جدید را جایگزین می‌کنیم تا نتیجه پرامپت جدیدت را دقیق ببینی
-          for (const item of list) {
-            const q = parseInt(item.question, 10);
-            const opt = parseInt(item.option, 10);
-            if (q > 0 && opt >= 1 && opt <= 4) {
-              answersMap.set(q, {
-                option: opt,
-                questionText: item.question_text || '',
-                options: Array.isArray(item.options) ? item.options : []
-              });
-            }
-          }
-          renderAnswers();
-          const first = list[0];
-          const phrase = `سوال ${first.question} گزینه ${first.option} صحیح است`;
-          setStatus('پخش تست صدا: ' + phrase);
-          await speakPersianText(phrase);
-          setStatus('تست تصویر، متن کامل و صدا تکمیل شد!');
-        } else {
-          setStatus('پاسخ رسید اما سوال کامل و واضحی در کادر نبود.');
-        }
-      } else {
-        setStatus('خطا در تست: ' + (data.error || 'نامشخص'));
-      }
-    } catch (e) {
-      setStatus('خطای ارتباط در تست: ' + e.message);
-    } finally {
-      btnTestShot.disabled = false;
-    }
-  });
-
-  // شروع عملیات با ویبره ۵ ثانیه قبل از عکاسی و قفل شفاف صفحه
-  btnStart.addEventListener('click', async () => {
-    if (!mediaStream) { await initCamera(); if (!mediaStream) return; }
-    await unlockAudio();
-    await acquireWakeLock();
-
-    const startD = parseTimeToday(elStartTime.value);
-    let endD = parseTimeToday(elEndTime.value);
-    if (endD <= startD) endD = new Date(endD.getTime() + 24 * 60 * 60 * 1000);
-    const intervalMs = Math.max(6, parseInt(elIntervalSec.value, 10) || 30) * 1000;
-
-    isRunning = true;
-    const now = Date.now();
-    // اگر ساعت شروع رسیده یا کمتر از ۵ ثانیه مانده، ۵ ثانیه بعد عکس اول را می‌گیرد تا ویبره ۵ ثانیه قبلش دقیق زده شود
-    nextCaptureTime = (startD.getTime() <= now + 5000) ? (now + 5000) : startD.getTime();
-    vibratedForNextShot = false;
-
-    btnStart.disabled = true;
-    btnTestShot.disabled = true;
-    btnStop.disabled = false;
-    btnLockAgain.disabled = false;
-
-    lockScreenTouch();
-    setStatus(`فعال شد (ویبره ۱ ثانیه‌ای، دقیقاً ۵ ثانیه قبل از هر عکس).`);
-
-    if (answersMap.size > 0) startAudioLoop();
-
-    // بررسی دقیق هر ۲۰۰ میلی‌ثانیه
-    schedulerTimer = setInterval(() => {
-      if (!isRunning) return;
-      const tNow = Date.now();
-
-      if (nextCaptureTime > endD.getTime()) {
-        clearInterval(schedulerTimer);
-        schedulerTimer = null;
-        statusText.textContent = 'عکاسی تمام شد؛ حلقه قرائت ادامه دارد.';
-        addLog('بازه زمانی عکاسی به پایان رسید.');
-        return;
-      }
-
-      const msLeft = nextCaptureTime - tNow;
-
-      // دقیقاً ۵ ثانیه قبل از عکاسی: ویبره ۱ ثانیه‌ای
-      if (!vibratedForNextShot && msLeft <= 5000 && msLeft > 0) {
-        vibratedForNextShot = true;
-        triggerOneSecVibration();
-        addLog('ویبره هشدار (۱ ثانیه) زده شد — ۵ ثانیه تا ثبت عکس...');
-      }
-
-      if (msLeft <= 0) {
-        enqueuePhoto();
-        nextCaptureTime = tNow + intervalMs;
-        vibratedForNextShot = false;
-      } else {
-        const secLeft = Math.ceil(msLeft / 1000);
-        statusText.textContent = vibratedForNextShot
-          ? `آماده‌باش! ${secLeft} ثانیه تا گرفتن عکس...`
-          : `${secLeft} ثانیه تا عکس بعدی (ویبره در ۵ ثانیه مانده)...`;
-      }
-    }, 200);
-  });
-
-  btnLockAgain.addEventListener('click', () => lockScreenTouch());
-
-  btnStop.addEventListener('click', async () => {
-    isRunning = false;
-    if (schedulerTimer) { clearInterval(schedulerTimer); schedulerTimer = null; }
-    try { if ('vibrate' in navigator) navigator.vibrate(0); } catch (e) {}
-    try { ttsAudio.pause(); } catch (e) {}
-    try { window.speechSynthesis.cancel(); } catch (e) {}
-    await releaseWakeLock();
-    unlockScreenTouch();
-
-    btnStart.disabled = false;
-    btnTestShot.disabled = false;
-    btnStop.disabled = true;
-    btnLockAgain.disabled = true;
-    setStatus('عملیات متوقف شد.');
-  });
-
-  btnClearAnswers.addEventListener('click', () => {
-    answersMap.clear();
-    photosTakenCount = 0;
-    photoQueue = [];
-    renderAnswers();
-    addLog('لیست پاسخ‌ها پاک شد.');
-  });
-
-  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
-
-  initCamera();
-})();
-</script>
-</body>
-</html>
+    if (selectedQuality !== preferredQuality) {
+      elAdaptiveBadge.textContent = `کاهش
