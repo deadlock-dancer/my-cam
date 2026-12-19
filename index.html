@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#000000" />
+  <title>دستیار هوشمند تصویر و صوت</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #181c24;
+      --border: #2a3140;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --warn: #d97706;
+    }
+    * { box-sizing: border-box; font-family: Tahoma, Vazirmatn, sans-serif; }
+    body {
+      margin: 0;
+      padding: 12px;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-tap-highlight-color: transparent;
+    }
+    h1 {
+      font-size: 18px;
+      margin: 4px 0 12px;
+      text-align: center;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input[type="text"], input[type="time"], input[type="number"] {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0b0d12;
+      color: var(--text);
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+    input[type="range"] { width: 100%; margin: 8px 0; }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: bold;
+      color: #fff;
+      cursor: pointer;
+      margin-top: 6px;
+    }
+    .btn-primary { background: var(--primary); }
+    .btn-success { background: var(--success); }
+    .btn-danger { background: var(--danger); }
+    .btn-warn { background: var(--warn); }
+    .btn-dark { background: #262c38; border: 1px solid var(--border); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .preview-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #000;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      margin-top: 8px;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform-origin: center center;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      text-align: center;
+      margin-top: 6px;
+    }
+    .stat-item {
+      background: #0b0d12;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 4px;
+      font-size: 12px;
+    }
+    .stat-item b {
+      display: block;
+      font-size: 16px;
+      color: #60a5fa;
+    }
+    .status-bar {
+      background: #0b0d12;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      color: #fde68a;
+      margin-top: 8px;
+      border: 1px solid var(--border);
+    }
+    .answers-list {
+      max-height: 220px;
+      overflow-y: auto;
+      background: #0b0d12;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 13px;
+    }
+    .ans-row {
+      padding: 4px 6px;
+      border-bottom: 1px solid #1e2430;
+      display: flex;
+      justify-content: space-between;
+    }
+    .ans-row.speaking {
+      background: #1d4ed8;
+      border-radius: 6px;
+      color: #fff;
+    }
+    .log-box {
+      max-height: 120px;
+      overflow-y: auto;
+      background: #07090d;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      direction: rtl;
+    }
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* صفحه مشکی مطلق AMOLED */
+    #blackScreen {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      z-index: 99999;
+      display: none;
+      touch-action: manipulation;
+      user-select: none;
+    }
+    #blackHint {
+      position: absolute;
+      bottom: 24px;
+      width: 100%;
+      text-align: center;
+      color: #1a1a1a;
+      font-size: 12px;
+      pointer-events: none;
+      transition: opacity 1s ease;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>عکاسی خودکار و قرائت پاسخ‌ها</h1>
+
+  <!-- تنظیمات اتصال -->
+  <div class="card">
+    <label for="scriptUrl">لینک اسکریپت گوگل (به‌صورت خودکار تنظیم شده):</label>
+    <input type="text" id="scriptUrl" dir="ltr" />
+    <div id="urlWarning" class="hint" style="color:#f87171; display:none;">
+      توجه: این لینک موقت است! لطفاً لینک اصلی که به /exec ختم می‌شود را وارد کن.
+    </div>
+  </div>
+
+  <!-- تنظیمات دوربین و زوم -->
+  <div class="card">
+    <button class="btn btn-primary" id="btnInitCam">۱. روشن کردن دوربین عقب و تنظیم کادر</button>
+    <div class="preview-box">
+      <video id="video" autoplay playsinline muted></video>
+    </div>
+    <div style="margin-top:10px;">
+      <label>میزان زوم: <b id="zoomVal">1.0x</b> <span id="zoomModeLabel" class="hint"></span></label>
+      <input type="range" id="zoomSlider" min="1" max="3" step="0.1" value="1" />
+    </div>
+    <button class="btn btn-dark" id="btnTestShot" disabled>تست فوری (ارسال ۱ عکس و تست صدا)</button>
+  </div>
+
+  <!-- تنظیمات زمان‌بندی -->
+  <div class="card">
+    <div class="row">
+      <div>
+        <label for="startTime">ساعت شروع عکاسی:</label>
+        <input type="time" id="startTime" />
+      </div>
+      <div>
+        <label for="endTime">ساعت پایان عکاسی:</label>
+        <input type="time" id="endTime" />
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="intervalSec">فاصله هر عکس (ثانیه):</label>
+        <input type="number" id="intervalSec" min="5" max="600" value="30" />
+      </div>
+      <div>
+        <label for="pauseSec">مکث بین خواندن سوالات (ثانیه):</label>
+        <input type="number" id="pauseSec" min="0.2" max="10" step="0.2" value="1.0" />
+      </div>
+    </div>
+
+    <div class="hint">نکته: قبل از زدن شروع، نور صفحه گوشی را دستی تا آخر کم کن تا صفحه کاملاً خاموش به نظر برسد.</div>
+
+    <button class="btn btn-success" id="btnStart" disabled>۲. شروع عملیات + صفحه مشکی</button>
+    <div class="row">
+      <button class="btn btn-warn" id="btnBlackAgain" disabled>رفتن به صفحه مشکی</button>
+      <button class="btn btn-danger" id="btnStop" disabled>توقف کامل</button>
+    </div>
+  </div>
+
+  <!-- وضعیت و آمار -->
+  <div class="card">
+    <div class="stats">
+      <div class="stat-item">عکس گرفته شده<b id="stTaken">0</b></div>
+      <div class="stat-item">در صف ارسال<b id="stQueue">0</b></div>
+      <div class="stat-item">پاسخ آماده<b id="stAnswers">0</b></div>
+    </div>
+    <div class="status-bar" id="statusText">آماده به کار... ابتدا دوربین را روشن کن.</div>
+  </div>
+
+  <!-- لیست پاسخ‌های دریافت‌شده -->
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <label style="margin:0;">پاسخ‌های مرتب‌شده (حلقه پخش):</label>
+      <button id="btnClearAnswers" style="background:none;border:none;color:#f87171;font-size:12px;cursor:pointer;">پاک کردن لیست</button>
+    </div>
+    <div class="answers-list" id="answersList">هنوز پاسخی دریافت نشده است.</div>
+  </div>
+
+  <!-- گزارش رویدادها -->
+  <div class="card">
+    <label>گزارش فنی سیستم:</label>
+    <div class="log-box" id="logBox"></div>
+  </div>
+
+  <!-- لایه صفحه مشکی AMOLED -->
+  <div id="blackScreen">
+    <div id="blackHint">برای خروج از حالت صفحه مشکی، ۳ بار سریع روی صفحه ضربه بزن</div>
+  </div>
+
+  <!-- پخش‌کننده صوتی مخفی و بوم پردازش عکس -->
+  <audio id="ttsAudio" playsinline></audio>
+  <canvas id="captureCanvas" style="display:none;"></canvas>
+
+<script>
+(() => {
+  // لینک ثابت اسکریپت گوگل تو
+  const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw3fwvNI0julux4CWxnzrIatjtQdcixFKt7DvEJ6_8wtVSjjxEwa1MvgqQXE1BXRjSk7A/exec';
+
+  const elScriptUrl = document.getElementById('scriptUrl');
+  const elUrlWarning = document.getElementById('urlWarning');
+  const elVideo = document.getElementById('video');
+  const elCanvas = document.getElementById('captureCanvas');
+  const elZoomSlider = document.getElementById('zoomSlider');
+  const elZoomVal = document.getElementById('zoomVal');
+  const elZoomModeLabel = document.getElementById('zoomModeLabel');
+  const elStartTime = document.getElementById('startTime');
+  const elEndTime = document.getElementById('endTime');
+  const elIntervalSec = document.getElementById('intervalSec');
+  const elPauseSec = document.getElementById('pauseSec');
+
+  const btnInitCam = document.getElementById('btnInitCam');
+  const btnTestShot = document.getElementById('btnTestShot');
+  const btnStart = document.getElementById('btnStart');
+  const btnBlackAgain = document.getElementById('btnBlackAgain');
+  const btnStop = document.getElementById('btnStop');
+  const btnClearAnswers = document.getElementById('btnClearAnswers');
+
+  const stTaken = document.getElementById('stTaken');
+  const stQueue = document.getElementById('stQueue');
+  const stAnswers = document.getElementById('stAnswers');
+  const statusText = document.getElementById('statusText');
+  const answersList = document.getElementById('answersList');
+  const logBox = document.getElementById('logBox');
+
+  const blackScreen = document.getElementById('blackScreen');
+  const blackHint = document.getElementById('blackHint');
+  const ttsAudio = document.getElementById('ttsAudio');
+
+  let mediaStream = null;
+  let videoTrack = null;
+  let supportsHardwareZoom = false;
+  let currentZoom = 1.0;
+
+  let isRunning = false;
+  let isAudioLoopRunning = false;
+  let wakeLock = null;
+  let schedulerTimer = null;
+  let lastCaptureTime = 0;
+
+  let photosTakenCount = 0;
+  let photoQueue = [];
+  let isQueueWorkerRunning = false;
+
+  const answersMap = new Map();
+  const ttsCache = new Map();
+  let currentSpeakingQuestion = null;
+
+  const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+
+  // مقداردهی لینک پیش‌فرض
+  const savedUrl = localStorage.getItem('gemini_gas_url');
+  elScriptUrl.value = (savedUrl && savedUrl.includes('/exec')) ? savedUrl : DEFAULT_SCRIPT_URL;
+  validateUrl();
+
+  const nowInit = new Date();
+  const endInit = new Date(nowInit.getTime() + 30 * 60000);
+  elStartTime.value = formatHHMM(nowInit);
+  elEndTime.value = formatHHMM(endInit);
+
+  elScriptUrl.addEventListener('input', () => {
+    localStorage.setItem('gemini_gas_url', elScriptUrl.value.trim());
+    validateUrl();
+  });
+
+  function validateUrl() {
+    const val = elScriptUrl.value.trim();
+    elUrlWarning.style.display = val.includes('googleusercontent.com') ? 'block' : 'none';
+  }
+
+  function formatHHMM(d) {
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
+  function addLog(msg) {
+    const t = new Date().toLocaleTimeString('fa-IR', { hour12: false });
+    const div = document.createElement('div');
+    div.textContent = `[${t}] ${msg}`;
+    logBox.prepend(div);
+    if (logBox.children.length > 80) logBox.removeChild(logBox.lastChild);
+  }
+
+  function setStatus(msg) {
+    statusText.textContent = msg;
+    addLog(msg);
+  }
+
+  function updateStats() {
+    stTaken.textContent = photosTakenCount;
+    stQueue.textContent = photoQueue.length;
+    stAnswers.textContent = answersMap.size;
+  }
+
+  function renderAnswers() {
+    const sortedKeys = Array.from(answersMap.keys()).sort((a, b) => a - b);
+    updateStats();
+    if (sortedKeys.length === 0) {
+      answersList.textContent = 'هنوز پاسخی دریافت نشده است.';
+      return;
+    }
+    answersList.innerHTML = sortedKeys.map(q => {
+      const opt = answersMap.get(q);
+      const cls = (q === currentSpeakingQuestion) ? 'ans-row speaking' : 'ans-row';
+      return `<div class="${cls}"><span>سوال ${q} گزینه ${opt} صحیح است</span><span>${q === currentSpeakingQuestion ? '🔊' : ''}</span></div>`;
+    }).join('');
+  }
+
+  // راه‌اندازی دوربین عقب
+  btnInitCam.addEventListener('click', async () => {
+    try {
+      if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
+      setStatus('در حال درخواست دسترسی به دوربین عقب...');
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { exact: 'environment' },
+            width: { ideal: 3840 },
+            height: { ideal: 2160 }
+          },
+          audio: false
+        });
+      } catch (e) {
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: 'environment',
+            width: { ideal: 2560 },
+            height: { ideal: 1440 }
+          },
+          audio: false
+        });
+      }
+
+      elVideo.srcObject = mediaStream;
+      await elVideo.play();
+
+      videoTrack = mediaStream.getVideoTracks()[0];
+      const caps = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {};
+
+      if (caps.focusMode && caps.focusMode.includes('continuous')) {
+        try {
+          await videoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+        } catch (e) {}
+      }
+
+      if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+        supportsHardwareZoom = true;
+        elZoomSlider.min = caps.zoom.min;
+        elZoomSlider.max = Math.min(caps.zoom.max, 5);
+        elZoomSlider.step = caps.zoom.step || 0.1;
+        elZoomSlider.value = caps.zoom.min;
+        currentZoom = parseFloat(elZoomSlider.value);
+        elZoomVal.textContent = currentZoom.toFixed(1) + 'x';
+        elZoomModeLabel.textContent = '(زوم مستقیم دوربین)';
+      } else {
+        supportsHardwareZoom = false;
+        elZoomSlider.min = 1;
+        elZoomSlider.max = 3;
+        elZoomSlider.step = 0.1;
+        elZoomSlider.value = 1;
+        currentZoom = 1;
+        elZoomVal.textContent = '1.0x';
+        elZoomModeLabel.textContent = '(زوم برشی باکیفیت)';
+      }
+
+      btnTestShot.disabled = false;
+      btnStart.disabled = false;
+      const settings = videoTrack.getSettings ? videoTrack.getSettings() : {};
+      setStatus(`دوربین آماده است (${settings.width || '?'}x${settings.height || '?'}). کادر و زوم را تنظیم کن.`);
+    } catch (err) {
+      setStatus('خطا در باز کردن دوربین: ' + err.message);
+    }
+  });
+
+  elZoomSlider.addEventListener('input', async () => {
+    currentZoom = parseFloat(elZoomSlider.value);
+    elZoomVal.textContent = currentZoom.toFixed(1) + 'x';
+    if (supportsHardwareZoom && videoTrack) {
+      try {
+        await videoTrack.applyConstraints({ advanced: [{ zoom: currentZoom }] });
+      } catch (e) {}
+    } else {
+      elVideo.style.transform = `scale(${currentZoom})`;
+    }
+  });
+
+  // گرفتن عکس بی‌صدا با رزولوشن بهینه
+  function captureFrameBase64() {
+    if (!elVideo || elVideo.readyState < 2) return null;
+    const vw = elVideo.videoWidth;
+    const vh = elVideo.videoHeight;
+    if (!vw || !vh) return null;
+
+    let sx = 0, sy = 0, sw = vw, sh = vh;
+    if (!supportsHardwareZoom && currentZoom > 1.0) {
+      sw = vw / currentZoom;
+      sh = vh / currentZoom;
+      sx = (vw - sw) / 2;
+      sy = (vh - sh) / 2;
+    }
+
+    const MAX_DIM = 2200;
+    let dw = sw, dh = sh;
+    if (dw > MAX_DIM || dh > MAX_DIM) {
+      const ratio = Math.min(MAX_DIM / dw, MAX_DIM / dh);
+      dw = Math.round(dw * ratio);
+      dh = Math.round(dh * ratio);
+    }
+
+    elCanvas.width = dw;
+    elCanvas.height = dh;
+    const ctx = elCanvas.getContext('2d');
+    ctx.drawImage(elVideo, sx, sy, sw, sh, 0, 0, dw, dh);
+    return elCanvas.toDataURL('image/jpeg', 0.88);
+  }
+
+  async function postToGas(payload, timeoutMs = 50000) {
+    const url = elScriptUrl.value.trim();
+    if (!url || !url.startsWith('https://')) {
+      throw new Error('لینک اسکریپت گوگل معتبر نیست.');
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+        signal: controller.signal
+      });
+      const text = await res.text();
+      return JSON.parse(text);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // صف ارسال هوشمند
+  function enqueuePhoto() {
+    const b64 = captureFrameBase64();
+    if (!b64) {
+      addLog('دوربین هنوز آماده گرفتن عکس نبود.');
+      return;
+    }
+    photosTakenCount++;
+    photoQueue.push({ id: photosTakenCount, base64: b64, retries: 0 });
+    updateStats();
+    addLog(`عکس شماره ${photosTakenCount} گرفته شد و به صف اضافه شد.`);
+    processQueue();
+  }
+
+  async function processQueue() {
+    if (isQueueWorkerRunning) return;
+    isQueueWorkerRunning = true;
+    try {
+      while (photoQueue.length > 0 && isRunning) {
+        const job = photoQueue[0];
+        setStatus(`در حال ارسال عکس #${job.id} به جمنای... (تلاش ${job.retries + 1})`);
+        try {
+          const data = await postToGas({
+            action: 'analyze',
+            imageBase64: job.base64,
+            mimeType: 'image/jpeg'
+          }, 55000);
+
+          if (data.status === 'ok') {
+            photoQueue.shift();
+            const list = Array.isArray(data.answers) ? data.answers : [];
+            let added = 0;
+            for (const item of list) {
+              const q = parseInt(item.question, 10);
+              const opt = parseInt(item.option, 10);
+              if (!isNaN(q) && q > 0 && !isNaN(opt) && opt >= 1 && opt <= 4) {
+                answersMap.set(q, opt);
+                added++;
+              }
+            }
+            renderAnswers();
+            addLog(`پاسخ عکس #${job.id} رسید: ${added} سوال معتبر تشخیص داده شد.`);
+
+            if (answersMap.size > 0 && !isAudioLoopRunning && isRunning) {
+              startAudioLoop();
+            }
+
+            if (photoQueue.length > 0 && isRunning) {
+              await sleep(7000);
+            }
+          } else if (data.status === 'rate_limit') {
+            job.retries++;
+            if (job.retries >= 6) {
+              addLog(`عکس #${job.id} پس از ۶ تلاش به دلیل محدودیت API رد شد.`);
+              photoQueue.shift();
+            } else {
+              setStatus(`محدودیت نرخ رایگان جمنای؛ صبر ۲۵ ثانیه‌ای برای عکس #${job.id}...`);
+              await sleep(25000);
+            }
+          } else {
+            throw new Error(data.error || 'پاسخ نامعتبر از سرور');
+          }
+        } catch (err) {
+          job.retries++;
+          addLog(`خطا در عکس #${job.id}: ${err.message}`);
+          if (job.retries >= 5) {
+            addLog(`عکس #${job.id} پس از ۵ خطا از صف حذف شد.`);
+            photoQueue.shift();
+          } else {
+            await sleep(10000);
+          }
+        }
+        updateStats();
+      }
+    } finally {
+      isQueueWorkerRunning = false;
+      updateStats();
+    }
+  }
+
+  async function unlockAudio() {
+    try {
+      ttsAudio.src = SILENT_WAV;
+      await ttsAudio.play();
+      ttsAudio.pause();
+    } catch (e) {}
+  }
+
+  async function speakPersianText(text) {
+    let audioSrc = ttsCache.get(text);
+    if (!audioSrc) {
+      try {
+        const res = await postToGas({ action: 'tts', text: text }, 15000);
+        if (res.status === 'ok' && res.audioBase64) {
+          audioSrc = 'data:audio/mp3;base64,' + res.audioBase64;
+          ttsCache.set(text, audioSrc);
+        }
+      } catch (e) {
+        addLog('خطا در دریافت صوت آنلاین؛ تلاش با موتور گوشی...');
+      }
+    }
+    if (audioSrc) {
+      await playAudioElement(audioSrc);
+      return;
+    }
+    await speakFallbackBrowser(text);
+  }
+
+  function playAudioElement(src) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(safetyTimer);
+        ttsAudio.onended = null;
+        ttsAudio.onerror = null;
+        resolve();
+      };
+      const safetyTimer = setTimeout(done, 12000);
+      ttsAudio.onended = done;
+      ttsAudio.onerror = done;
+      ttsAudio.src = src;
+      const p = ttsAudio.play();
+      if (p && p.catch) p.catch(() => done());
+    });
+  }
+
+  function speakFallbackBrowser(text) {
+    return new Promise((resolve) => {
+      if (!('speechSynthesis' in window)) return resolve();
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'fa-IR';
+        utter.rate = 0.95;
+        let settled = false;
+        const done = () => { if (!settled) { settled = true; resolve(); } };
+        setTimeout(done, 8000);
+        utter.onend = done;
+        utter.onerror = done;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        resolve();
+      }
+    });
+  }
+
+  // حلقه هوشمند خواندن پاسخ‌ها
+  async function startAudioLoop() {
+    if (isAudioLoopRunning) return;
+    isAudioLoopRunning = true;
+    addLog('حلقه قرائت پاسخ‌ها شروع شد.');
+    try {
+      while (isRunning) {
+        const cycleKeys = Array.from(answersMap.keys()).sort((a, b) => a - b);
+        if (cycleKeys.length === 0) {
+          await sleep(1000);
+          continue;
+        }
+        for (const q of cycleKeys) {
+          if (!isRunning) break;
+          const opt = answersMap.get(q);
+          if (!opt) continue;
+          currentSpeakingQuestion = q;
+          renderAnswers();
+          await speakPersianText(`سوال ${q} گزینه ${opt} صحیح است`);
+          if (!isRunning) break;
+          const pauseMs = Math.max(200, (parseFloat(elPauseSec.value) || 1) * 1000);
+          await sleep(pauseMs);
+        }
+        currentSpeakingQuestion = null;
+        renderAnswers();
+        if (isRunning) await sleep(1500);
+      }
+    } finally {
+      isAudioLoopRunning = false;
+      currentSpeakingQuestion = null;
+      renderAnswers();
+    }
+  }
+
+  async function acquireWakeLock() {
+    try {
+      if ('wakeLock' in navigator) {
+        wakeLock = await navigator.wakeLock.request('screen');
+        addLog('قفل بیدار ماندن صفحه (Wake Lock) فعال شد.');
+      }
+    } catch (e) {
+      addLog('Wake Lock فعال نشد: ' + e.message);
+    }
+  }
+
+  async function releaseWakeLock() {
+    try {
+      if (wakeLock) {
+        await wakeLock.release();
+        wakeLock = null;
+      }
+    } catch (e) {}
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && isRunning) acquireWakeLock();
+  });
+
+  function enterBlackScreen() {
+    blackScreen.style.display = 'block';
+    blackHint.style.opacity = '1';
+    setTimeout(() => { blackHint.style.opacity = '0'; }, 3500);
+    if (document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  }
+
+  function exitBlackScreen() {
+    blackScreen.style.display = 'none';
+    if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+  }
+
+  let tapTimes = [];
+  blackScreen.addEventListener('click', () => {
+    const now = Date.now();
+    tapTimes = tapTimes.filter(t => now - t < 1200);
+    tapTimes.push(now);
+    if (tapTimes.length >= 3) {
+      tapTimes = [];
+      exitBlackScreen();
+    }
+  });
+
+  function parseTimeToday(hhmm) {
+    const [h, m] = hhmm.split(':').map(Number);
+    const d = new Date();
+    d.setHours(h, m, 0, 0);
+    return d;
+  }
+
+  btnTestShot.addEventListener('click', async () => {
+    await unlockAudio();
+    const b64 = captureFrameBase64();
+    if (!b64) {
+      alert('دوربین هنوز تصویر ندارد.');
+      return;
+    }
+    btnTestShot.disabled = true;
+    setStatus('در حال ارسال عکس تستی به جمنای...');
+    try {
+      const data = await postToGas({ action: 'analyze', imageBase64: b64, mimeType: 'image/jpeg' }, 55000);
+      if (data.status === 'ok') {
+        const list = data.answers || [];
+        addLog(`تست موفق! تعداد سوال خوانده شده: ${list.length}`);
+        if (list.length > 0) {
+          for (const item of list) {
+            const q = parseInt(item.question, 10);
+            const opt = parseInt(item.option, 10);
+            if (q > 0 && opt >= 1 && opt <= 4) answersMap.set(q, opt);
+          }
+          renderAnswers();
+          const first = list[0];
+          const samplePhrase = `سوال ${first.question} گزینه ${first.option} صحیح است`;
+          setStatus('در حال تست پخش صدا: ' + samplePhrase);
+          await speakPersianText(samplePhrase);
+          setStatus('تست تصویر و صدا با موفقیت انجام شد!');
+        } else {
+          setStatus('اتصال به جمنای موفق بود، اما سوال کامل با ۴ گزینه در کادر دیده نشد. تست صدای نمونه...');
+          await speakPersianText('سوال ۱ گزینه ۲ صحیح است');
+        }
+      } else {
+        setStatus('خطا در تست: ' + (data.error || 'نامشخص'));
+      }
+    } catch (e) {
+      setStatus('خطای ارتباط در تست: ' + e.message);
+    } finally {
+      btnTestShot.disabled = false;
+    }
+  });
+
+  btnStart.addEventListener('click', async () => {
+    if (!elScriptUrl.value.trim() || !elScriptUrl.value.includes('/exec')) {
+      alert('لینک اسکریپت گوگل معتبر نیست.');
+      return;
+    }
+    if (!mediaStream) {
+      alert('ابتدا دکمه روشن کردن دوربین را بزن.');
+      return;
+    }
+
+    await unlockAudio();
+    await acquireWakeLock();
+
+    const startD = parseTimeToday(elStartTime.value);
+    let endD = parseTimeToday(elEndTime.value);
+    if (endD <= startD) endD = new Date(endD.getTime() + 24 * 60 * 60 * 1000);
+    const intervalMs = Math.max(5, parseInt(elIntervalSec.value, 10) || 30) * 1000;
+
+    isRunning = true;
+    lastCaptureTime = 0;
+
+    btnStart.disabled = true;
+    btnTestShot.disabled = true;
+    btnStop.disabled = false;
+    btnBlackAgain.disabled = false;
+
+    enterBlackScreen();
+    setStatus(`برنامه فعال شد. عکاسی از ${elStartTime.value} تا ${elEndTime.value} هر ${intervalMs/1000} ثانیه.`);
+
+    if (answersMap.size > 0) startAudioLoop();
+
+    schedulerTimer = setInterval(() => {
+      if (!isRunning) return;
+      const now = Date.now();
+      if (now < startD.getTime()) {
+        const remSec = Math.ceil((startD.getTime() - now) / 1000);
+        statusText.textContent = `در انتظار ساعت شروع... (${remSec} ثانیه مانده)`;
+        return;
+      }
+      if (now > endD.getTime()) {
+        clearInterval(schedulerTimer);
+        schedulerTimer = null;
+        addLog('بازه زمانی عکاسی تمام شد. پردازش صف و حلقه قرائت ادامه دارد...');
+        statusText.textContent = 'عکاسی تمام شد؛ حلقه قرائت تا زمان توقف ادامه دارد.';
+        return;
+      }
+      if (lastCaptureTime === 0 || (now - lastCaptureTime) >= intervalMs) {
+        lastCaptureTime = now;
+        enqueuePhoto();
+      }
+    }, 1000);
+  });
+
+  btnBlackAgain.addEventListener('click', () => enterBlackScreen());
+
+  btnStop.addEventListener('click', async () => {
+    isRunning = false;
+    if (schedulerTimer) {
+      clearInterval(schedulerTimer);
+      schedulerTimer = null;
+    }
+    try { ttsAudio.pause(); } catch (e) {}
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+    await releaseWakeLock();
+    exitBlackScreen();
+
+    btnStart.disabled = false;
+    btnTestShot.disabled = false;
+    btnStop.disabled = true;
+    btnBlackAgain.disabled = true;
+    setStatus('عملیات به‌طور کامل متوقف شد.');
+  });
+
+  btnClearAnswers.addEventListener('click', () => {
+    answersMap.clear();
+    photosTakenCount = 0;
+    photoQueue = [];
+    renderAnswers();
+    addLog('لیست پاسخ‌ها پاک شد.');
+  });
+
+  function sleep(ms) {
+    return new Promise(r => setTimeout(r, ms));
+  }
+})();
+</script>
+</body>
+</html>
