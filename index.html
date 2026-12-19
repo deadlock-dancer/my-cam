@@ -496,4 +496,805 @@
       btn.classList.toggle('active', btn.dataset.q === selectedQuality);
     });
     if (selectedQuality !== preferredQuality) {
-      elAdaptiveBadge.textContent = `کاهش
+      elAdaptiveBadge.textContent = `کاهش خودکار به ${QUALITY_PRESETS[selectedQuality].label}`;
+      elAdaptiveBadge.style.color = '#fbbf24';
+    } else {
+      elAdaptiveBadge.textContent = 'حالت هوشمند فعال';
+      elAdaptiveBadge.style.color = '#94a3b8';
+    }
+  }
+  syncQualityUI();
+
+  elQualityBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      preferredQuality = btn.dataset.q;
+      selectedQuality = preferredQuality;
+      fastStreak = 0;
+      localStorage.setItem('gemini_quality_preset', preferredQuality);
+      syncQualityUI();
+      const p = QUALITY_PRESETS[selectedQuality];
+      addLog(`کیفیت هدف روی «${p.label}» (تا ${p.maxDim}px) تنظیم شد.`);
+    });
+  });
+
+  // کاهش هوشمند یک پله‌ای کیفیت در صورت کندی یا خطای شبکه
+  function stepDownQuality(reason) {
+    const idx = QUALITY_ORDER.indexOf(selectedQuality);
+    if (idx < QUALITY_ORDER.length - 1) {
+      selectedQuality = QUALITY_ORDER[idx + 1];
+      fastStreak = 0;
+      syncQualityUI();
+      addLog(`⚡ ${reason}؛ کیفیت خودکار به «${QUALITY_PRESETS[selectedQuality].label}» کاهش یافت.`);
+      return true;
+    }
+    return false;
+  }
+
+  // بازگشت تدریجی به کیفیت بالاتر در صورت بهبود سرعت اینترنت
+  function recordSuccessSpeed(elapsedMs) {
+    if (elapsedMs > SLOW_THRESHOLD_MS) {
+      fastStreak = 0;
+      stepDownQuality(`ارسال کند بود (${Math.round(elapsedMs / 1000)} ثانیه)`);
+    } else if (elapsedMs < FAST_THRESHOLD_MS) {
+      fastStreak++;
+      const curIdx = QUALITY_ORDER.indexOf(selectedQuality);
+      const prefIdx = QUALITY_ORDER.indexOf(preferredQuality);
+      if (fastStreak >= 3 && curIdx > prefIdx) {
+        selectedQuality = QUALITY_ORDER[curIdx - 1];
+        fastStreak = 0;
+        syncQualityUI();
+        addLog(`⚡ سرعت اینترنت عالی شد؛ کیفیت خودکار به «${QUALITY_PRESETS[selectedQuality].label}» ارتقا یافت.`);
+      }
+    } else {
+      fastStreak = 0;
+    }
+  }
+
+  // فشرده‌سازی مجدد عکسِ موجود در صف برای تلاش مجدد روی اینترنت ضعیف
+  function downscaleDataUrl(dataUrl, maxDim, jpegQuality) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        let dw = img.width;
+        let dh = img.height;
+        if (dw > maxDim || dh > maxDim) {
+          const ratio = Math.min(maxDim / dw, maxDim / dh);
+          dw = dw * ratio;
+          dh = dh * ratio;
+        }
+        dw = Math.max(2, Math.round(dw / 2) * 2);
+        dh = Math.max(2, Math.round(dh / 2) * 2);
+        elCanvas.width = dw;
+        elCanvas.height = dh;
+        const ctx = elCanvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, dw, dh);
+        resolve(elCanvas.toDataURL('image/jpeg', jpegQuality));
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    });
+  }
+
+  const nowInit = new Date();
+  const endInit = new Date(nowInit.getTime() + 30 * 60000);
+  elStartTime.value = formatHHMM(nowInit);
+  elEndTime.value = formatHHMM(endInit);
+
+  function formatHHMM(d) {
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
+  function addLog(msg) {
+    const t = new Date().toLocaleTimeString('fa-IR', { hour12: false });
+    const div = document.createElement('div');
+    div.textContent = `[${t}] ${msg}`;
+    logBox.prepend(div);
+    if (logBox.children.length > 80) logBox.removeChild(logBox.lastChild);
+  }
+
+  function setStatus(msg) {
+    statusText.textContent = msg;
+    addLog(msg);
+  }
+
+  function updateStats() {
+    stTaken.textContent = photosTakenCount;
+    stQueue.textContent = photoQueue.length;
+    stAnswers.textContent = answersMap.size;
+  }
+
+  function escapeHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function renderAnswers() {
+    const sortedKeys = Array.from(answersMap.keys()).sort((a, b) => a - b);
+    updateStats();
+
+    if (sortedKeys.length === 0) {
+      answersList.textContent = 'هنوز پاسخی دریافت نشده است.';
+      fullQuestionsList.textContent = 'هنوز سوالی خوانده نشده است.';
+      return;
+    }
+
+    answersList.innerHTML = sortedKeys.map(q => {
+      const info = answersMap.get(q);
+      const cls = (q === currentSpeakingQuestion) ? 'ans-row speaking' : 'ans-row';
+      return `<div class="${cls}"><span>سوال ${q} گزینه ${info.option} صحیح است</span><span>${q === currentSpeakingQuestion ? '🔊' : ''}</span></div>`;
+    }).join('');
+
+    fullQuestionsList.innerHTML = sortedKeys.map(q => {
+      const info = answersMap.get(q);
+      const opts = Array.isArray(info.options) ? info.options : [];
+      const optsHtml = opts.length > 0
+        ? opts.map((optText, idx) => {
+            const optNum = idx + 1;
+            const isCorrect = (optNum === info.option);
+            return `<div class="full-q-opt ${isCorrect ? 'correct' : ''}">${optNum}) ${escapeHtml(optText)}${isCorrect ? '  ✅' : ''}</div>`;
+          }).join('')
+        : `<div class="full-q-opt correct">گزینه صحیح: ${info.option} ✅</div>`;
+
+      return `<div class="full-q-item">
+        <div class="full-q-title">سوال ${q}: ${escapeHtml(info.questionText || '(متن سوال ثبت نشد)')}</div>
+        ${optsHtml}
+      </div>`;
+    }).join('');
+  }
+
+  function clearAllSessionData() {
+    answersMap.clear();
+    photosTakenCount = 0;
+    photoQueue = [];
+    currentSpeakingQuestion = null;
+    lastShotWrap.style.display = 'none';
+    lastShotImg.src = '';
+    lastShotInfo.textContent = '';
+    logBox.innerHTML = '';
+    renderAnswers();
+  }
+
+  // ذخیره خودکار عکس در گالری (پوشه Downloads گوشی)
+  function dataUrlToBlob(dataUrl) {
+    const parts = dataUrl.split(',');
+    const mime = parts[0].match(/:(.*?);/)[1];
+    const bstr = atob(parts[1]);
+    let n = bstr.length;
+    const u8arr = new Uint8Array(n);
+    while (n--) u8arr[n] = bstr.charCodeAt(n);
+    return new Blob([u8arr], { type: mime });
+  }
+
+  function saveImageToGallery(dataUrl, labelTag) {
+    if (!elChkSaveGallery.checked) return;
+    try {
+      const blob = dataUrlToBlob(dataUrl);
+      const blobUrl = URL.createObjectURL(blob);
+      const d = new Date();
+      const stamp = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}${String(d.getSeconds()).padStart(2,'0')}`;
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = `Shot_${stamp}_${labelTag}.jpg`;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+      addLog('عکس در گالری (Downloads) ذخیره شد.');
+    } catch (e) {
+      addLog('خطا در ذخیره عکس در گالری: ' + e.message);
+    }
+  }
+
+  function triggerOneSecVibration() {
+    try {
+      if ('vibrate' in navigator) navigator.vibrate(1000);
+    } catch (e) {}
+  }
+
+  // فعال‌سازی خودکار دوربین عقب
+  async function initCamera() {
+    try {
+      if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
+      setStatus('در حال فعال‌سازی خودکار دوربین عقب...');
+
+      const constraintsList = [
+        {
+          video: {
+            facingMode: { exact: 'environment' },
+            aspectRatio: { ideal: 4 / 3 },
+            width: { ideal: 1920 },
+            height: { ideal: 1440 }
+          },
+          audio: false
+        },
+        {
+          video: {
+            facingMode: 'environment',
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
+          },
+          audio: false
+        },
+        {
+          video: { facingMode: 'environment' },
+          audio: false
+        }
+      ];
+
+      let lastErr = null;
+      for (const c of constraintsList) {
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia(c);
+          break;
+        } catch (e) { lastErr = e; }
+      }
+      if (!mediaStream) throw lastErr || new Error('دسترسی به دوربین میسر نشد.');
+
+      elVideo.srcObject = mediaStream;
+      await elVideo.play();
+
+      if (elVideo.videoWidth && elVideo.videoHeight) {
+        elPreviewBox.style.aspectRatio = `${elVideo.videoWidth} / ${elVideo.videoHeight}`;
+      }
+
+      videoTrack = mediaStream.getVideoTracks()[0];
+      imageCapture = ('ImageCapture' in window) ? new ImageCapture(videoTrack) : null;
+      const caps = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {};
+
+      if (caps.focusMode && caps.focusMode.includes('continuous')) {
+        try { await videoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
+      }
+
+      btnTestShot.disabled = false;
+      btnStart.disabled = false;
+      const s = videoTrack.getSettings ? videoTrack.getSettings() : {};
+      setStatus(`دوربین آماده است (${s.width || '?'}x${s.height || '?'}).`);
+    } catch (err) {
+      setStatus('خطا در فعال‌سازی دوربین: ' + err.message + ' (برای تلاش مجدد روی کادر دوربین بزن)');
+    }
+  }
+
+  elPreviewBox.addEventListener('click', () => {
+    if (!mediaStream) initCamera();
+  });
+
+  function takeSensorPhotoWithTimeout(ms = 4500) {
+    return new Promise((resolve, reject) => {
+      let done = false;
+      const timer = setTimeout(() => { if (!done) { done = true; reject(new Error('timeout')); } }, ms);
+      imageCapture.takePhoto()
+        .then(blob => { if (!done) { done = true; clearTimeout(timer); resolve(blob); } })
+        .catch(err => { if (!done) { done = true; clearTimeout(timer); reject(err); } });
+    });
+  }
+
+  async function captureOptimizedBase64() {
+    const preset = QUALITY_PRESETS[selectedQuality] || QUALITY_PRESETS.ultra;
+    let source = null;
+    let srcW = 0, srcH = 0;
+    let usedSensor = false;
+
+    const videoMaxDim = Math.max(elVideo.videoWidth || 0, elVideo.videoHeight || 0);
+    const shouldTrySensor = preset.useSensor && imageCapture && typeof imageCapture.takePhoto === 'function' && (selectedQuality === 'ultra' || videoMaxDim < preset.maxDim);
+
+    if (shouldTrySensor) {
+      try {
+        const blob = await takeSensorPhotoWithTimeout(4500);
+        const bitmap = await createImageBitmap(blob);
+        source = bitmap;
+        srcW = bitmap.width;
+        srcH = bitmap.height;
+        usedSensor = true;
+      } catch (e) {
+        addLog('سنسور پاسخ نداد؛ ثبت از فریم ویدیو...');
+      }
+    }
+
+    if (!source) {
+      if (!elVideo || elVideo.readyState < 2) return null;
+      source = elVideo;
+      srcW = elVideo.videoWidth;
+      srcH = elVideo.videoHeight;
+    }
+
+    if (!srcW || !srcH) return null;
+
+    let sx = 0, sy = 0, sw = srcW, sh = srcH;
+    const curRatio = sw / sh;
+    if (curRatio > 2.0) {
+      const targetW = sh * 2.0;
+      sx += (sw - targetW) / 2;
+      sw = targetW;
+    } else if (curRatio < 0.5) {
+      const targetH = sw * 2.0;
+      sy += (sh - targetH) / 2;
+      sh = targetH;
+    }
+
+    let dw = sw, dh = sh;
+    if (dw > preset.maxDim || dh > preset.maxDim) {
+      const ratio = Math.min(preset.maxDim / dw, preset.maxDim / dh);
+      dw = dw * ratio;
+      dh = dh * ratio;
+    }
+    dw = Math.max(2, Math.round(dw / 2) * 2);
+    dh = Math.max(2, Math.round(dh / 2) * 2);
+
+    elCanvas.width = dw;
+    elCanvas.height = dh;
+    const ctx = elCanvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(source, sx, sy, sw, sh, 0, 0, dw, dh);
+
+    if (usedSensor && source.close) source.close();
+
+    const dataUrl = elCanvas.toDataURL('image/jpeg', preset.jpegQuality);
+    const sizeKB = Math.round((dataUrl.length * 3 / 4) / 1024);
+    const ratioStr = (dw >= dh) ? (dw / dh).toFixed(2) + ':1' : '1:' + (dh / dw).toFixed(2);
+
+    lastShotImg.src = dataUrl;
+    lastShotInfo.textContent = `${dw}x${dh} | نسبت ${ratioStr} | ${sizeKB} KB | ${preset.label}`;
+    lastShotWrap.style.display = 'block';
+    addLog(`عکس ثبت شد: ${dw}x${dh} (${sizeKB}KB - ${preset.label})`);
+
+    return dataUrl;
+  }
+
+  async function postToGas(payload, timeoutMs = 50000) {
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
+    try {
+      const res = await fetch(SCRIPT_URL, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+        signal: controller.signal
+      });
+      const text = await res.text();
+      return JSON.parse(text);
+    } catch (err) {
+      if (timedOut) {
+        const e = new Error('زمان انتظار تمام شد (سرعت آپلود ضعیف)');
+        e.isNetworkOrTimeout = true;
+        throw e;
+      }
+      err.isNetworkOrTimeout = true;
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function mergeAnswersFromModel(list) {
+    let added = 0;
+    for (const item of list) {
+      const q = parseInt(item.question, 10);
+      const opt = parseInt(item.option, 10);
+      if (!isNaN(q) && q > 0 && !isNaN(opt) && opt >= 1 && opt <= 4) {
+        if (!answersMap.has(q)) {
+          answersMap.set(q, {
+            option: opt,
+            questionText: item.question_text || '',
+            options: Array.isArray(item.options) ? item.options : []
+          });
+          added++;
+        }
+      }
+    }
+    return added;
+  }
+
+  async function enqueuePhoto() {
+    if (isCapturing) return;
+    isCapturing = true;
+    try {
+      const b64 = await captureOptimizedBase64();
+      if (!b64) return;
+      photosTakenCount++;
+      saveImageToGallery(b64, `P${photosTakenCount}`);
+      photoQueue.push({ id: photosTakenCount, base64: b64, retries: 0 });
+      updateStats();
+      processQueue();
+    } finally {
+      isCapturing = false;
+    }
+  }
+
+  async function processQueue() {
+    if (isQueueWorkerRunning) return;
+    isQueueWorkerRunning = true;
+    try {
+      while (photoQueue.length > 0 && isRunning) {
+        const job = photoQueue[0];
+        const preset = QUALITY_PRESETS[selectedQuality] || QUALITY_PRESETS.ultra;
+        setStatus(`ارسال عکس #${job.id} (${preset.label}) به جمنای... (تلاش ${job.retries + 1})`);
+
+        const reqStart = Date.now();
+        try {
+          const data = await postToGas({
+            action: 'analyze',
+            imageBase64: job.base64,
+            mimeType: 'image/jpeg',
+            customPrompt: elCustomPrompt.value.trim(),
+            enableSearch: false
+          }, preset.timeoutMs);
+
+          const elapsedMs = Date.now() - reqStart;
+
+          if (data.status === 'ok') {
+            photoQueue.shift();
+            const list = Array.isArray(data.answers) ? data.answers : [];
+            const added = mergeAnswersFromModel(list);
+            renderAnswers();
+            addLog(`پاسخ عکس #${job.id} رسید (${Math.round(elapsedMs / 1000)} ثانیه): ${added} سوال جدید.`);
+
+            // ارزیابی سرعت و تنظیم هوشمند کیفیت برای عکس‌های بعدی
+            recordSuccessSpeed(elapsedMs);
+
+            if (answersMap.size > 0 && !isAudioLoopRunning && isRunning) startAudioLoop();
+            if (photoQueue.length > 0 && isRunning) await sleep(6000);
+
+          } else if (data.status === 'rate_limit') {
+            job.retries++;
+            if (job.retries >= 6) photoQueue.shift();
+            else {
+              setStatus('محدودیت نرخ رایگان؛ صبر ۲۵ ثانیه‌ای...');
+              await sleep(25000);
+            }
+          } else {
+            const srvErr = new Error(data.error || 'خطای نامشخص سرور');
+            srvErr.isNetworkOrTimeout = false;
+            throw srvErr;
+          }
+        } catch (err) {
+          job.retries++;
+          addLog(`خطا در عکس #${job.id}: ${err.message}`);
+
+          if (job.retries >= 5) {
+            photoQueue.shift();
+          } else if (err.isNetworkOrTimeout && stepDownQuality('کندی یا قطع آپلود')) {
+            // بلافاصله همین عکس را با کیفیت پایین‌تر فشرده کن و سریع‌تر دوباره بفرست
+            const newPreset = QUALITY_PRESETS[selectedQuality];
+            job.base64 = await downscaleDataUrl(job.base64, newPreset.maxDim, newPreset.jpegQuality);
+            const kb = Math.round((job.base64.length * 3 / 4) / 1024);
+            addLog(`عکس #${job.id} با حجم جدید ${kb}KB مجدداً آماده ارسال شد.`);
+            await sleep(2000);
+          } else {
+            await sleep(8000);
+          }
+        }
+        updateStats();
+      }
+    } finally {
+      isQueueWorkerRunning = false;
+      updateStats();
+    }
+  }
+
+  async function unlockAudio() {
+    try {
+      ttsAudio.src = SILENT_WAV;
+      await ttsAudio.play();
+      ttsAudio.pause();
+    } catch (e) {}
+  }
+
+  async function speakPersianText(text) {
+    let audioSrc = ttsCache.get(text);
+    if (!audioSrc) {
+      try {
+        const res = await postToGas({ action: 'tts', text: text }, 20000);
+        if (res.status === 'ok' && res.audioBase64) {
+          audioSrc = 'data:audio/mp3;base64,' + res.audioBase64;
+          ttsCache.set(text, audioSrc);
+        }
+      } catch (e) {}
+    }
+    if (audioSrc) {
+      await playAudioElement(audioSrc);
+      return;
+    }
+    await speakFallbackBrowser(text);
+  }
+
+  function playAudioElement(src) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(safetyTimer);
+        ttsAudio.onended = null;
+        ttsAudio.onerror = null;
+        resolve();
+      };
+      const safetyTimer = setTimeout(done, 12000);
+      ttsAudio.onended = done;
+      ttsAudio.onerror = done;
+      ttsAudio.src = src;
+      const p = ttsAudio.play();
+      if (p && p.catch) p.catch(() => done());
+    });
+  }
+
+  function speakFallbackBrowser(text) {
+    return new Promise((resolve) => {
+      if (!('speechSynthesis' in window)) return resolve();
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'fa-IR';
+        utter.rate = 0.95;
+        let settled = false;
+        const done = () => { if (!settled) { settled = true; resolve(); } };
+        setTimeout(done, 8000);
+        utter.onend = done;
+        utter.onerror = done;
+        window.speechSynthesis.speak(utter);
+      } catch (e) { resolve(); }
+    });
+  }
+
+  async function startAudioLoop() {
+    if (isAudioLoopRunning) return;
+    isAudioLoopRunning = true;
+    addLog('حلقه قرائت پاسخ‌ها شروع شد.');
+    try {
+      while (isRunning) {
+        const cycleKeys = Array.from(answersMap.keys()).sort((a, b) => a - b);
+        if (cycleKeys.length === 0) { await sleep(1000); continue; }
+        for (const q of cycleKeys) {
+          if (!isRunning) break;
+          const info = answersMap.get(q);
+          if (!info) continue;
+          currentSpeakingQuestion = q;
+          renderAnswers();
+          await speakPersianText(`سوال ${q} گزینه ${info.option} صحیح است`);
+          if (!isRunning) break;
+          await sleep(Math.max(200, (parseFloat(elPauseSec.value) || 1) * 1000));
+        }
+        currentSpeakingQuestion = null;
+        renderAnswers();
+        if (isRunning) await sleep(1500);
+      }
+    } finally {
+      isAudioLoopRunning = false;
+      currentSpeakingQuestion = null;
+      renderAnswers();
+    }
+  }
+
+  async function acquireWakeLock() {
+    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+  }
+
+  async function releaseWakeLock() {
+    try { if (wakeLock) { await wakeLock.release(); wakeLock = null; } } catch (e) {}
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && isRunning) acquireWakeLock();
+  });
+
+  // قفل شفاف صفحه
+  function lockScreenTouch() {
+    touchLockOverlay.style.display = 'block';
+    unlockProgress.style.width = '0%';
+  }
+
+  function unlockScreenTouch() {
+    touchLockOverlay.style.display = 'none';
+    unlockProgress.style.width = '0%';
+  }
+
+  touchLockOverlay.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+
+  let holdInterval = null;
+  let holdStart = 0;
+  const UNLOCK_HOLD_MS = 3000;
+
+  function startHoldUnlock(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (holdInterval) clearInterval(holdInterval);
+    holdStart = Date.now();
+    holdInterval = setInterval(() => {
+      const elapsed = Date.now() - holdStart;
+      unlockProgress.style.width = Math.min(100, (elapsed / UNLOCK_HOLD_MS) * 100) + '%';
+      if (elapsed >= UNLOCK_HOLD_MS) {
+        clearInterval(holdInterval);
+        holdInterval = null;
+        unlockScreenTouch();
+        addLog('قفل صفحه باز شد.');
+      }
+    }, 50);
+  }
+
+  function cancelHoldUnlock() {
+    if (holdInterval) { clearInterval(holdInterval); holdInterval = null; }
+    unlockProgress.style.width = '0%';
+  }
+
+  unlockPill.addEventListener('pointerdown', startHoldUnlock);
+  unlockPill.addEventListener('pointerup', cancelHoldUnlock);
+  unlockPill.addEventListener('pointercancel', cancelHoldUnlock);
+  unlockPill.addEventListener('pointerleave', cancelHoldUnlock);
+
+  function parseTimeToday(hhmm) {
+    const [h, m] = hhmm.split(':').map(Number);
+    const d = new Date();
+    d.setHours(h, m, 0, 0);
+    return d;
+  }
+
+  // تست فوری با پشتیبانی از کاهش کیفیت خودکار در صورت کندی
+  btnTestShot.addEventListener('click', async () => {
+    await unlockAudio();
+    btnTestShot.disabled = true;
+    setStatus('در حال گرفتن عکس تستی و ارسال به جمنای...');
+    try {
+      let b64 = await captureOptimizedBase64();
+      if (!b64) { alert('دوربین هنوز تصویر ندارد.'); return; }
+      saveImageToGallery(b64, 'TEST');
+
+      let data = null;
+      let elapsedMs = 0;
+
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const preset = QUALITY_PRESETS[selectedQuality] || QUALITY_PRESETS.ultra;
+        const reqStart = Date.now();
+        try {
+          data = await postToGas({
+            action: 'analyze',
+            imageBase64: b64,
+            mimeType: 'image/jpeg',
+            customPrompt: elCustomPrompt.value.trim(),
+            enableSearch: false
+          }, preset.timeoutMs);
+          elapsedMs = Date.now() - reqStart;
+          break;
+        } catch (err) {
+          if (err.isNetworkOrTimeout && stepDownQuality('کندی در تست فوری')) {
+            const newPreset = QUALITY_PRESETS[selectedQuality];
+            b64 = await downscaleDataUrl(b64, newPreset.maxDim, newPreset.jpegQuality);
+            lastShotImg.src = b64;
+            setStatus(`کندی اینترنت؛ تلاش مجدد تست با کیفیت «${newPreset.label}»...`);
+            continue;
+          }
+          throw err;
+        }
+      }
+
+      if (data && data.status === 'ok') {
+        recordSuccessSpeed(elapsedMs);
+        const list = Array.isArray(data.answers) ? data.answers : [];
+        addLog(`تست موفق (${Math.round(elapsedMs / 1000)} ثانیه) - تعداد سوال: ${list.length}`);
+        if (list.length > 0) {
+          for (const item of list) {
+            const q = parseInt(item.question, 10);
+            const opt = parseInt(item.option, 10);
+            if (q > 0 && opt >= 1 && opt <= 4) {
+              answersMap.set(q, {
+                option: opt,
+                questionText: item.question_text || '',
+                options: Array.isArray(item.options) ? item.options : []
+              });
+            }
+          }
+          renderAnswers();
+          const first = list[0];
+          const phrase = `سوال ${first.question} گزینه ${first.option} صحیح است`;
+          setStatus('پخش تست صدا: ' + phrase);
+          await speakPersianText(phrase);
+          setStatus('تست تصویر، متن کامل و صدا تکمیل شد!');
+        } else {
+          setStatus('پاسخ رسید اما سوال کامل و واضحی در کادر نبود.');
+        }
+      } else {
+        setStatus('خطا در تست: ' + ((data && data.error) || 'نامشخص'));
+      }
+    } catch (e) {
+      setStatus('خطای ارتباط در تست: ' + e.message);
+    } finally {
+      btnTestShot.disabled = false;
+    }
+  });
+
+  // شروع عملیات: پاک‌سازی کامل داده‌های قبلی + قفل شفاف + ویبره ۵ ثانیه قبل از عکاسی
+  btnStart.addEventListener('click', async () => {
+    if (!mediaStream) { await initCamera(); if (!mediaStream) return; }
+    await unlockAudio();
+    await acquireWakeLock();
+
+    // پاک کردن تمام محتویات و لیست‌های قبلی
+    clearAllSessionData();
+    selectedQuality = preferredQuality;
+    fastStreak = 0;
+    syncQualityUI();
+
+    const startD = parseTimeToday(elStartTime.value);
+    let endD = parseTimeToday(elEndTime.value);
+    if (endD <= startD) endD = new Date(endD.getTime() + 24 * 60 * 60 * 1000);
+    const intervalMs = Math.max(6, parseInt(elIntervalSec.value, 10) || 30) * 1000;
+
+    isRunning = true;
+    const now = Date.now();
+    nextCaptureTime = (startD.getTime() <= now + 5000) ? (now + 5000) : startD.getTime();
+    vibratedForNextShot = false;
+
+    btnStart.disabled = true;
+    btnTestShot.disabled = true;
+    btnStop.disabled = false;
+    btnLockAgain.disabled = false;
+
+    lockScreenTouch();
+    setStatus('شروع جدید فعال شد (تمام محتویات قبلی پاک شدند).');
+
+    schedulerTimer = setInterval(() => {
+      if (!isRunning) return;
+      const tNow = Date.now();
+
+      if (nextCaptureTime > endD.getTime()) {
+        clearInterval(schedulerTimer);
+        schedulerTimer = null;
+        statusText.textContent = 'عکاسی تمام شد؛ حلقه قرائت ادامه دارد.';
+        addLog('بازه زمانی عکاسی به پایان رسید.');
+        return;
+      }
+
+      const msLeft = nextCaptureTime - tNow;
+
+      if (!vibratedForNextShot && msLeft <= 5000 && msLeft > 0) {
+        vibratedForNextShot = true;
+        triggerOneSecVibration();
+        addLog('ویبره هشدار (۱ ثانیه) زده شد — ۵ ثانیه تا ثبت عکس...');
+      }
+
+      if (msLeft <= 0) {
+        enqueuePhoto();
+        nextCaptureTime = tNow + intervalMs;
+        vibratedForNextShot = false;
+      } else {
+        const secLeft = Math.ceil(msLeft / 1000);
+        statusText.textContent = vibratedForNextShot
+          ? `آماده‌باش! ${secLeft} ثانیه تا گرفتن عکس...`
+          : `${secLeft} ثانیه تا عکس بعدی (ویبره در ۵ ثانیه مانده)...`;
+      }
+    }, 200);
+  });
+
+  btnLockAgain.addEventListener('click', () => lockScreenTouch());
+
+  btnStop.addEventListener('click', async () => {
+    isRunning = false;
+    if (schedulerTimer) { clearInterval(schedulerTimer); schedulerTimer = null; }
+    try { if ('vibrate' in navigator) navigator.vibrate(0); } catch (e) {}
+    try { ttsAudio.pause(); } catch (e) {}
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+    await releaseWakeLock();
+    unlockScreenTouch();
+
+    btnStart.disabled = false;
+    btnTestShot.disabled = false;
+    btnStop.disabled = true;
+    btnLockAgain.disabled = true;
+    setStatus('عملیات متوقف شد.');
+  });
+
+  btnClearAnswers.addEventListener('click', () => {
+    clearAllSessionData();
+    addLog('لیست پاسخ‌ها پاک شد.');
+  });
+
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  initCamera();
+})();
+</script>
+</body>
+</html>
