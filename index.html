@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#000000" />
-  <title>دستیار هوشمند - نسخه ۳</title>
+  <title>App</title>
   <style>
     :root {
       --bg: #0f1115;
@@ -26,16 +26,6 @@
       line-height: 1.6;
       -webkit-tap-highlight-color: transparent;
     }
-    h1 { font-size: 17px; margin: 4px 0 12px; text-align: center; }
-    .badge {
-      display: inline-block;
-      background: #16a34a;
-      color: #fff;
-      font-size: 11px;
-      padding: 2px 7px;
-      border-radius: 6px;
-      margin-right: 6px;
-    }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -44,7 +34,7 @@
       margin-bottom: 12px;
     }
     label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
-    input[type="text"], input[type="time"], input[type="number"] {
+    input[type="time"], input[type="number"] {
       width: 100%;
       padding: 10px;
       border-radius: 8px;
@@ -67,7 +57,6 @@
       cursor: pointer;
       margin-top: 6px;
     }
-    .btn-primary { background: var(--primary); }
     .btn-success { background: var(--success); }
     .btn-danger { background: var(--danger); }
     .btn-warn { background: var(--warn); }
@@ -77,14 +66,51 @@
     .preview-box {
       position: relative;
       width: 100%;
+      max-width: 100%;
+      max-height: 52vh;
       aspect-ratio: 4 / 3;
+      margin: 0 auto;
       background: #000;
       border-radius: 10px;
       overflow: hidden;
       border: 1px solid var(--border);
-      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
-    video { width: 100%; height: 100%; object-fit: cover; transform-origin: center center; }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      transform-origin: center center;
+    }
+
+    .quality-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin: 8px 0 6px;
+    }
+    .q-btn {
+      background: #0b0d12;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 8px 4px;
+      font-size: 12px;
+      cursor: pointer;
+      text-align: center;
+      line-height: 1.4;
+    }
+    .q-btn b { display: block; font-size: 12px; color: var(--text); }
+    .q-btn span { font-size: 10px; }
+    .q-btn.active {
+      background: #1e3a8a;
+      border-color: #3b82f6;
+      color: #dbeafe;
+    }
+    .q-btn.active b { color: #fff; }
+
     .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; margin-top: 6px; }
     .stat-item {
       background: #0b0d12;
@@ -118,7 +144,7 @@
     .ans-meta { font-size: 11px; color: #94a3b8; margin-top: 2px; }
     .ans-row.speaking .ans-meta { color: #dbeafe; }
 
-    .last-shot-wrap { margin-top: 8px; display: none; }
+    .last-shot-wrap { margin-top: 10px; display: none; }
     .last-shot-wrap img { width: 100%; border-radius: 8px; border: 1px solid var(--border); }
 
     .log-box {
@@ -131,15 +157,7 @@
       font-size: 11px;
       color: var(--muted);
     }
-    .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
-    .check-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 12px;
-      color: var(--muted);
-      margin: 6px 0;
-    }
+    .hint { font-size: 12px; color: var(--muted); }
 
     #blackScreen {
       position: fixed;
@@ -164,26 +182,34 @@
 </head>
 <body>
 
-  <h1>عکاسی خودکار و قرائت پاسخ‌ها <span class="badge">نسخه ۳ سریع</span></h1>
-
   <div class="card">
-    <label for="scriptUrl">لینک اسکریپت گوگل:</label>
-    <input type="text" id="scriptUrl" dir="ltr" />
-  </div>
-
-  <div class="card">
-    <button class="btn btn-primary" id="btnInitCam">۱. روشن کردن دوربین عقب</button>
-    <div class="preview-box">
+    <div class="preview-box" id="previewBox">
       <video id="video" autoplay playsinline muted></video>
     </div>
+
     <div style="margin-top:10px;">
       <label>میزان زوم: <b id="zoomVal">1.0x</b> <span id="zoomModeLabel" class="hint"></span></label>
       <input type="range" id="zoomSlider" min="1" max="3" step="0.1" value="1" />
     </div>
-    <label class="check-row">
-      <input type="checkbox" id="chkHighRes" />
-      عکاسی سنگین از سنسور (فقط اگر عکس معمولی تار بود تیک بزن)
-    </label>
+
+    <div style="margin-top:6px;">
+      <label>کیفیت و ابعاد عکس ارسالی (بهینه برای جمنای):</label>
+      <div class="quality-group" id="qualityGroup">
+        <button type="button" class="q-btn" data-q="fast">
+          <b>سریع</b>
+          <span>تا 1024px</span>
+        </button>
+        <button type="button" class="q-btn active" data-q="standard">
+          <b>استاندارد</b>
+          <span>تا 1536px</span>
+        </button>
+        <button type="button" class="q-btn" data-q="ultra">
+          <b>بسیار بالا</b>
+          <span>تا 2048px</span>
+        </button>
+      </div>
+    </div>
+
     <button class="btn btn-dark" id="btnTestShot" disabled>تست فوری (ارسال ۱ عکس و تست صدا)</button>
 
     <div class="last-shot-wrap" id="lastShotWrap">
@@ -214,9 +240,7 @@
       </div>
     </div>
 
-    <div class="hint">نکته: قبل از شروع، نور صفحه گوشی را دستی تا آخر کم کن.</div>
-
-    <button class="btn btn-success" id="btnStart" disabled>۲. شروع عملیات + صفحه مشکی</button>
+    <button class="btn btn-success" id="btnStart" disabled>شروع</button>
     <div class="row">
       <button class="btn btn-warn" id="btnBlackAgain" disabled>رفتن به صفحه مشکی</button>
       <button class="btn btn-danger" id="btnStop" disabled>توقف کامل</button>
@@ -229,7 +253,7 @@
       <div class="stat-item">در صف ارسال<b id="stQueue">0</b></div>
       <div class="stat-item">پاسخ آماده<b id="stAnswers">0</b></div>
     </div>
-    <div class="status-bar" id="statusText">آماده به کار... ابتدا دوربین را روشن کن.</div>
+    <div class="status-bar" id="statusText">در حال فعال‌سازی خودکار دوربین عقب...</div>
   </div>
 
   <div class="card">
@@ -254,21 +278,27 @@
 
 <script>
 (() => {
-  const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw3fwvNI0julux4CWxnzrIatjtQdcixFKt7DvEJ6_8wtVSjjxEwa1MvgqQXE1BXRjSk7A/exec';
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw3fwvNI0julux4CWxnzrIatjtQdcixFKt7DvEJ6_8wtVSjjxEwa1MvgqQXE1BXRjSk7A/exec';
 
-  const elScriptUrl = document.getElementById('scriptUrl');
+  // سه پروفایل کیفیت بهینه برای تایل‌بندی 768x768 جمنای (با حفظ دقیق Aspect Ratio)
+  const QUALITY_PRESETS = {
+    fast:     { maxDim: 1024, jpegQuality: 0.78, useSensor: false, label: 'سریع' },
+    standard: { maxDim: 1536, jpegQuality: 0.82, useSensor: true,  label: 'استاندارد' },
+    ultra:    { maxDim: 2048, jpegQuality: 0.86, useSensor: true,  label: 'بسیار بالا' }
+  };
+
+  const elPreviewBox = document.getElementById('previewBox');
   const elVideo = document.getElementById('video');
   const elCanvas = document.getElementById('captureCanvas');
   const elZoomSlider = document.getElementById('zoomSlider');
   const elZoomVal = document.getElementById('zoomVal');
   const elZoomModeLabel = document.getElementById('zoomModeLabel');
-  const elChkHighRes = document.getElementById('chkHighRes');
+  const elQualityBtns = document.querySelectorAll('.q-btn');
   const elStartTime = document.getElementById('startTime');
   const elEndTime = document.getElementById('endTime');
   const elIntervalSec = document.getElementById('intervalSec');
   const elPauseSec = document.getElementById('pauseSec');
 
-  const btnInitCam = document.getElementById('btnInitCam');
   const btnTestShot = document.getElementById('btnTestShot');
   const btnStart = document.getElementById('btnStart');
   const btnBlackAgain = document.getElementById('btnBlackAgain');
@@ -296,6 +326,9 @@
   let supportsHardwareZoom = false;
   let currentZoom = 1.0;
 
+  let selectedQuality = localStorage.getItem('gemini_quality_preset') || 'standard';
+  if (!QUALITY_PRESETS[selectedQuality]) selectedQuality = 'standard';
+
   let isRunning = false;
   let isCapturing = false;
   let isAudioLoopRunning = false;
@@ -313,12 +346,25 @@
 
   const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
 
-  const savedUrl = localStorage.getItem('gemini_gas_url');
-  elScriptUrl.value = (savedUrl && savedUrl.includes('/exec')) ? savedUrl : DEFAULT_SCRIPT_URL;
-  elScriptUrl.addEventListener('input', () => {
-    localStorage.setItem('gemini_gas_url', elScriptUrl.value.trim());
+  // تنظیم اولیه دکمه‌های کیفیت
+  function syncQualityUI() {
+    elQualityBtns.forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.q === selectedQuality);
+    });
+  }
+  syncQualityUI();
+
+  elQualityBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedQuality = btn.dataset.q;
+      localStorage.setItem('gemini_quality_preset', selectedQuality);
+      syncQualityUI();
+      const p = QUALITY_PRESETS[selectedQuality];
+      addLog(`کیفیت روی «${p.label}» (حداکثر ${p.maxDim}px) تنظیم شد.`);
+    });
   });
 
+  // ساعت پیش‌فرض
   const nowInit = new Date();
   const endInit = new Date(nowInit.getTime() + 30 * 60000);
   elStartTime.value = formatHHMM(nowInit);
@@ -369,28 +415,54 @@
     }).join('');
   }
 
-  btnInitCam.addEventListener('click', async () => {
+  // فعال‌سازی خودکار دوربین عقب با اولویت نسبت 4:3 (بهینه برای اسناد و جمنای)
+  async function initCamera() {
     try {
       if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
-      setStatus('در حال باز کردن دوربین عقب (Full HD)...');
-      try {
-        mediaStream = await navigator.mediaDevices.getUserMedia({
+      setStatus('در حال فعال‌سازی خودکار دوربین عقب...');
+
+      const constraintsList = [
+        {
           video: {
             facingMode: { exact: 'environment' },
+            aspectRatio: { ideal: 4 / 3 },
+            width: { ideal: 1920 },
+            height: { ideal: 1440 }
+          },
+          audio: false
+        },
+        {
+          video: {
+            facingMode: 'environment',
             width: { ideal: 1920 },
             height: { ideal: 1080 }
           },
           audio: false
-        });
-      } catch (e) {
-        mediaStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+        },
+        {
+          video: { facingMode: 'environment' },
           audio: false
-        });
+        }
+      ];
+
+      let lastErr = null;
+      for (const c of constraintsList) {
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia(c);
+          break;
+        } catch (e) {
+          lastErr = e;
+        }
       }
+      if (!mediaStream) throw lastErr || new Error('دسترسی به دوربین میسر نشد.');
 
       elVideo.srcObject = mediaStream;
       await elVideo.play();
+
+      // همگام‌سازی نسبت تصویر کادر پیش‌نمایش با نسبت واقعی دوربین (بدون برش پنهان)
+      if (elVideo.videoWidth && elVideo.videoHeight) {
+        elPreviewBox.style.aspectRatio = `${elVideo.videoWidth} / ${elVideo.videoHeight}`;
+      }
 
       videoTrack = mediaStream.getVideoTracks()[0];
       imageCapture = ('ImageCapture' in window) ? new ImageCapture(videoTrack) : null;
@@ -423,10 +495,15 @@
       btnTestShot.disabled = false;
       btnStart.disabled = false;
       const s = videoTrack.getSettings ? videoTrack.getSettings() : {};
-      setStatus(`دوربین آماده است (${s.width || '?'}x${s.height || '?'}). کادر را تنظیم کن.`);
+      setStatus(`دوربین آماده است (${s.width || '?'}x${s.height || '?'}). کادر و کیفیت را تنظیم کن.`);
     } catch (err) {
-      setStatus('خطا در باز کردن دوربین: ' + err.message);
+      setStatus('خطا در فعال‌سازی خودکار دوربین: ' + err.message + ' (برای تلاش مجدد روی کادر مشکی بالا ضربه بزن)');
     }
+  }
+
+  // اگر بار اول دسترسی داده نشد، با لمس کادر دوربین دوباره تلاش می‌کند
+  elPreviewBox.addEventListener('click', () => {
+    if (!mediaStream) initCamera();
   });
 
   elZoomSlider.addEventListener('input', async () => {
@@ -439,21 +516,44 @@
     }
   });
 
+  // گرفتن عکس از سنسور واقعی با تایم‌اوت امن جهت جلوگیری از قفل شدن
+  function takeSensorPhotoWithTimeout(ms = 4500) {
+    return new Promise((resolve, reject) => {
+      let done = false;
+      const timer = setTimeout(() => {
+        if (!done) { done = true; reject(new Error('timeout')); }
+      }, ms);
+      imageCapture.takePhoto()
+        .then(blob => {
+          if (!done) { done = true; clearTimeout(timer); resolve(blob); }
+        })
+        .catch(err => {
+          if (!done) { done = true; clearTimeout(timer); reject(err); }
+        });
+    });
+  }
+
+  // ثبت تصویر با حفظ دقیق Aspect Ratio و ابعاد بهینه برای جمنای
   async function captureOptimizedBase64() {
+    const preset = QUALITY_PRESETS[selectedQuality] || QUALITY_PRESETS.standard;
     let source = null;
     let srcW = 0, srcH = 0;
     let usedSensor = false;
 
-    if (elChkHighRes.checked && imageCapture && typeof imageCapture.takePhoto === 'function') {
+    const videoMaxDim = Math.max(elVideo.videoWidth || 0, elVideo.videoHeight || 0);
+    // اگر کیفیت انتخابی نیاز به رزولوشن بالاتر از پیش‌نمایش ویدیو دارد، از سنسور واقعی عکس می‌گیرد
+    const shouldTrySensor = preset.useSensor && imageCapture && typeof imageCapture.takePhoto === 'function' && (selectedQuality === 'ultra' || videoMaxDim < preset.maxDim);
+
+    if (shouldTrySensor) {
       try {
-        const blob = await imageCapture.takePhoto();
+        const blob = await takeSensorPhotoWithTimeout(4500);
         const bitmap = await createImageBitmap(blob);
         source = bitmap;
         srcW = bitmap.width;
         srcH = bitmap.height;
         usedSensor = true;
       } catch (e) {
-        addLog('سنسور سنگین کار نکرد؛ استفاده از حالت سریع.');
+        addLog('سنسور پاسخ نداد؛ ثبت از فریم ویدیو...');
       }
     }
 
@@ -466,6 +566,7 @@
 
     if (!srcW || !srcH) return null;
 
+    // اعمال زوم برشی دقیق از مرکز با حفظ کامل نسبت تصویر اصلی
     let sx = 0, sy = 0, sw = srcW, sh = srcH;
     if (!supportsHardwareZoom && currentZoom > 1.0) {
       sw = srcW / currentZoom;
@@ -474,37 +575,52 @@
       sy = (srcH - sh) / 2;
     }
 
-    // تعادل عالی بین وضوح متن فارسی و سرعت بالای آپلود
-    const MAX_DIM = 1400;
-    let dw = sw, dh = sh;
-    if (dw > MAX_DIM || dh > MAX_DIM) {
-      const ratio = Math.min(MAX_DIM / dw, MAX_DIM / dh);
-      dw = Math.round(dw * ratio);
-      dh = Math.round(dh * ratio);
+    // جلوگیری از نسبت تصویر بیش از حد کشیده (فراتر از 2:1) که دقت جمنای را کم می‌کند
+    const curRatio = sw / sh;
+    if (curRatio > 2.0) {
+      const targetW = sh * 2.0;
+      sx += (sw - targetW) / 2;
+      sw = targetW;
+    } else if (curRatio < 0.5) {
+      const targetH = sw * 2.0;
+      sy += (sh - targetH) / 2;
+      sh = targetH;
     }
+
+    // محاسبه دقیق ابعاد مقصد بدون هیچ‌گونه کشیدگی و بدون بزرگ‌نمایی مصنوعی (Upscale)
+    let dw = sw;
+    let dh = sh;
+    if (dw > preset.maxDim || dh > preset.maxDim) {
+      const ratio = Math.min(preset.maxDim / dw, preset.maxDim / dh);
+      dw = dw * ratio;
+      dh = dh * ratio;
+    }
+    // رند به عدد زوج برای فشرده‌سازی تمیز JPEG
+    dw = Math.max(2, Math.round(dw / 2) * 2);
+    dh = Math.max(2, Math.round(dh / 2) * 2);
 
     elCanvas.width = dw;
     elCanvas.height = dh;
     const ctx = elCanvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(source, sx, sy, sw, sh, 0, 0, dw, dh);
 
     if (usedSensor && source.close) source.close();
 
-    const dataUrl = elCanvas.toDataURL('image/jpeg', 0.78);
+    const dataUrl = elCanvas.toDataURL('image/jpeg', preset.jpegQuality);
     const sizeKB = Math.round((dataUrl.length * 3 / 4) / 1024);
+    const ratioStr = (dw >= dh) ? (dw / dh).toFixed(2) + ':1' : '1:' + (dh / dw).toFixed(2);
 
     lastShotImg.src = dataUrl;
-    lastShotInfo.textContent = `${dw}x${dh} | ${sizeKB} KB`;
+    lastShotInfo.textContent = `${dw}x${dh} | نسبت ${ratioStr} | ${sizeKB} KB | ${preset.label}`;
     lastShotWrap.style.display = 'block';
-    addLog(`عکس آماده شد: ${dw}x${dh} (حجم ${sizeKB} کیلوبایت)`);
+    addLog(`عکس آماده شد: ${dw}x${dh} (${sizeKB}KB - ${usedSensor ? 'سنسور' : 'ویدیو'})`);
 
     return dataUrl;
   }
 
   async function postToGas(payload, timeoutMs = 90000) {
-    const url = elScriptUrl.value.trim();
-    if (!url || !url.startsWith('https://')) throw new Error('لینک اسکریپت معتبر نیست.');
-
     const controller = new AbortController();
     let timedOut = false;
     const timer = setTimeout(() => {
@@ -513,7 +629,7 @@
     }, timeoutMs);
 
     try {
-      const res = await fetch(url, {
+      const res = await fetch(SCRIPT_URL, {
         method: 'POST',
         redirect: 'follow',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -581,7 +697,7 @@
             job.retries++;
             if (job.retries >= 6) photoQueue.shift();
             else {
-              setStatus(`محدودیت نرخ رایگان؛ صبر ۲۵ ثانیه‌ای...`);
+              setStatus('محدودیت نرخ رایگان؛ صبر ۲۵ ثانیه‌ای...');
               await sleep(25000);
             }
           } else {
@@ -772,7 +888,7 @@
   });
 
   btnStart.addEventListener('click', async () => {
-    if (!mediaStream) { alert('ابتدا دوربین را روشن کن.'); return; }
+    if (!mediaStream) { await initCamera(); if (!mediaStream) return; }
     await unlockAudio();
     await acquireWakeLock();
 
@@ -839,6 +955,9 @@
   });
 
   function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  // روشن شدن خودکار دوربین به محض باز شدن صفحه
+  initCamera();
 })();
 </script>
 </body>
