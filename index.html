@@ -489,7 +489,7 @@
     }
 
     // رزولوشن ایده‌آل برای خوانایی ریزترین متن‌های فارسی
-    const MAX_DIM = 2400;
+    const MAX_DIM = 1600;
     let dw = sw, dh = sh;
     if (dw > MAX_DIM || dh > MAX_DIM) {
       const ratio = Math.min(MAX_DIM / dw, MAX_DIM / dh);
@@ -506,7 +506,7 @@
       source.close();
     }
 
-    const dataUrl = elCanvas.toDataURL('image/jpeg', 0.90);
+    const dataUrl = elCanvas.toDataURL('image/jpeg', 0.80);
 
     // نمایش آخرین عکس در صفحه برای بررسی وضوح توسط کاربر
     lastShotImg.src = dataUrl;
@@ -517,7 +517,7 @@
     return dataUrl;
   }
 
-  async function postToGas(payload, timeoutMs = 55000) {
+  async function postToGas(payload, timeoutMs = 120000) {
     const url = elScriptUrl.value.trim();
     if (!url || !url.startsWith('https://')) throw new Error('لینک اسکریپت معتبر نیست.');
     const controller = new AbortController();
